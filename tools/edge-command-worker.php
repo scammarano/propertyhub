@@ -6,7 +6,7 @@ if(!is_file($bootstrap)){fwrite(STDERR,"Bootstrap de Property Hub no encontrado:
 require_once $bootstrap;
 if(!InstallationMode::isEdge()){fwrite(STDERR,"Este worker solo corresponde a Property Edge Agent.\n");exit(2);}
 $runDir=base_path('storage/run');if(!is_dir($runDir))@mkdir($runDir,0775,true);$lock=fopen($runDir.'/edge-command-worker.lock','c+');if(!$lock||!flock($lock,LOCK_EX|LOCK_NB)){exit(0);}
-EdgeCommandWorkerService::mark(['state'=>'starting']);$consecutiveErrors=0;$lastMediaWatchdog=0;$mediaWatchdog=['ok'=>false,'state'=>'pending'];
+EdgeCommandWorkerService::mark(['state'=>'starting']);$consecutiveErrors=0;$lastMediaWatchdog=0;$mediaWatchdog=['ok'=>false,'state'=>'pending'];$lastUniFiEvents=0;$unifiEvents=['ok'=>false,'state'=>'pending'];
 
 // El mismo worker de baja latencia es ahora supervisor del runtime local. Si Windows
 // lo arranca mediante la tarea programada, MediaMTX y los túneles se recuperan sin
@@ -22,7 +22,13 @@ while(!EdgeCommandWorkerService::shouldStop()){
             catch(Throwable $mediaError){$mediaWatchdog=['ok'=>false,'error'=>$mediaError->getMessage()];if(class_exists('ErrorReporter'))ErrorReporter::report($mediaError,['operation'=>'edge_worker_media_watchdog']);}
             $lastMediaWatchdog=time();
         }
-        EdgeCommandWorkerService::mark(['state'=>'running','last_poll_ok'=>true,'last_command'=>$r['command_processed']??null,'media_watchdog'=>$mediaWatchdog]);$sleep=!empty($r['command_processed'])?250000:1500000;
+        // Bitácora de aperturas UniFi Access → Node (solo si el Node habilitó el conector).
+        if((time()-$lastUniFiEvents)>=20){
+            try{$unifiEvents=(new UniFiEdgeService(Connection::pdo()))->pollAndForwardEvents(false);}
+            catch(Throwable $unifiError){$unifiEvents=['ok'=>false,'error'=>$unifiError->getMessage()];if(class_exists('ErrorReporter'))ErrorReporter::report($unifiError,['operation'=>'edge_worker_unifi_events']);}
+            $lastUniFiEvents=time();
+        }
+        EdgeCommandWorkerService::mark(['state'=>'running','last_poll_ok'=>true,'last_command'=>$r['command_processed']??null,'media_watchdog'=>$mediaWatchdog,'unifi_events'=>$unifiEvents]);$sleep=!empty($r['command_processed'])?250000:1500000;
     }
     catch(Throwable $e){
         $consecutiveErrors++;

@@ -121,7 +121,7 @@ final class EdgeNodeClient
                 // componentes Edge siguen pendientes sin instalar ni copiar secretos.
                 'installed_components'=>(new UpdateManager(Connection::pdo()))->installedVersions(),
                 // Solo telemetría no sensible. El endpoint LAN y el access_token nunca salen del Edge.
-                'connectors'=>['zkbio'=>$zkTelemetry],
+                'connectors'=>['zkbio'=>$zkTelemetry]+(LocalIntegrationProvisioning::edgeEnabled('unifi')?['unifi'=>self::unifiTelemetry()]:[]),
             ];
             $headers=['X-Edge-Agent-Key: '.$key,'X-Edge-Agent-Uuid: '.(string)config('deployment.installation_uuid')];
             $r=EdgeHttp::postJson($url,'api/edge/v1/heartbeat.php',$payload,$headers,15);
@@ -140,6 +140,30 @@ final class EdgeNodeClient
         }catch(Throwable $e){(new ConnectionRegistry())->mark('parent_node',false,$e->getMessage());throw $e;}
     }
 
+    private static function unifiTelemetry(): array
+    {
+        try{return (new UniFiEdgeService(Connection::pdo()))->telemetry();}
+        catch(Throwable $e){ErrorReporter::report($e,['operation'=>'edge_unifi_telemetry']);return ['configured'=>false,'status'=>'unknown','last_error'=>$e->getMessage()];}
+    }
+
+    /**
+     * Envía eventos de acceso de un fabricante al Node (Edge → Node, sin puertos entrantes).
+     * @param list<array<string,mixed>> $events
+     */
+    public static function pushAccessEvents(string $connectorCode,array $events): array
+    {
+        if(!InstallationMode::isEdge())return ['ok'=>false,'skipped'=>true];
+        $conn=self::parentConnection();$url=(string)($conn['endpoint_url']??'');$key=(string)($conn['credential']??'');
+        if($url===''||$key==='')return ['ok'=>false,'configured'=>false,'message'=>'Property Node no emparejado.'];
+        $headers=['X-Edge-Agent-Key: '.$key,'X-Edge-Agent-Uuid: '.(string)config('deployment.installation_uuid')];$total=['ok'=>true,'received'=>0,'stored'=>0,'duplicates'=>0];
+        foreach(array_chunk(array_values($events),200) as $chunk){
+            $r=EdgeHttp::postJson($url,'api/edge/v1/access-events.php',['agent_uuid'=>(string)config('deployment.installation_uuid'),'connector_code'=>$connectorCode,'events'=>$chunk],$headers,30);
+            if(empty($r['ok']))return ['ok'=>false,'message'=>(string)($r['message']??'El Node rechazó los eventos.')]+$total;
+            foreach(['received','stored','duplicates'] as $k)$total[$k]+=(int)($r[$k]??0);
+        }
+        return $total;
+    }
+
     /** Consulta liviana para el worker de baja latencia. */
     public static function pollCommand(): array
     {
@@ -148,7 +172,7 @@ final class EdgeNodeClient
 
     private static function processCommand(array $command,string $url,string $key,EdgeConnectorLab $lab): array
     {
-        $commandUuid=trim((string)($command['command_uuid']??''));$type=trim((string)($command['command_type']??''));$body=(array)($command['payload']??[]);if($commandUuid==='')return ['ok'=>false,'error'=>'missing_command_uuid'];$resultPayload=['agent_uuid'=>(string)config('deployment.installation_uuid'),'command_uuid'=>$commandUuid,'ok'=>false];try{if($type==='zkbio.read_preset'){$result=$lab->runZkBioPreset(trim((string)($body['preset']??'')),(array)($body['params']??[]),'node_remote',null);}elseif(str_starts_with($type,'zkbio.')){$result=$lab->executeOperationalCommand($type,$body);}else{throw new RuntimeException('Tipo de comando Edge no soportado: '.$type);}$resultPayload['ok']=true;$resultPayload['result']=$result;}catch(Throwable $e){$resultPayload['error']=$e->getMessage();ErrorReporter::report($e,['operation'=>'edge_command_execute','command_uuid'=>$commandUuid,'command_type'=>$type]);}
+        $commandUuid=trim((string)($command['command_uuid']??''));$type=trim((string)($command['command_type']??''));$body=(array)($command['payload']??[]);if($commandUuid==='')return ['ok'=>false,'error'=>'missing_command_uuid'];$resultPayload=['agent_uuid'=>(string)config('deployment.installation_uuid'),'command_uuid'=>$commandUuid,'ok'=>false];try{if($type==='zkbio.read_preset'){$result=$lab->runZkBioPreset(trim((string)($body['preset']??'')),(array)($body['params']??[]),'node_remote',null);}elseif(str_starts_with($type,'zkbio.')){$result=$lab->executeOperationalCommand($type,$body);}elseif(str_starts_with($type,'unifi.')){$result=(new UniFiEdgeService(Connection::pdo()))->executeCommand($type,$body);}else{throw new RuntimeException('Tipo de comando Edge no soportado: '.$type);}$resultPayload['ok']=true;$resultPayload['result']=$result;}catch(Throwable $e){$resultPayload['error']=$e->getMessage();ErrorReporter::report($e,['operation'=>'edge_command_execute','command_uuid'=>$commandUuid,'command_type'=>$type]);}
         $headers=['X-Edge-Agent-Key: '.$key,'X-Edge-Agent-Uuid: '.(string)config('deployment.installation_uuid')];try{EdgeHttp::postJson($url,'api/edge/v1/command-result.php',$resultPayload,$headers,45);return ['command_uuid'=>$commandUuid,'command_type'=>$type,'ok'=>!empty($resultPayload['ok']),'error'=>$resultPayload['error']??null];}catch(Throwable $reportError){ErrorReporter::report($reportError,['operation'=>'edge_command_result_report','command_uuid'=>$commandUuid]);return ['command_uuid'=>$commandUuid,'command_type'=>$type,'ok'=>false,'report_error'=>$reportError->getMessage()];}
     }
 
@@ -163,7 +187,7 @@ final class EdgeNodeClient
             foreach($cameraItems as $c){
                 $payload[]=[
                     'camera_uuid'=>(string)$c['camera_uuid'],'source_uuid'=>(string)($c['source_uuid']??$c['camera_uuid']),'source_name'=>(string)($c['source_name']??$c['name']),'source_kind'=>(string)($c['source_kind']??'camera'),
-                    'channel_key'=>(string)($c['channel_key']??'default'),'channel_index'=>(int)($c['channel_index']??1),'name'=>(string)$c['name'],'host'=>(string)$c['host'],'onvif_url'=>(string)$c['onvif_url'],
+                    'channel_key'=>(string)($c['channel_key']??'default'),'channel_index'=>(int)($c['channel_index']??1),'name'=>(string)$c['name'],'host'=>(string)$c['host'],'onvif_url'=>str_starts_with((string)$c['onvif_url'],UniFiEdgeService::PROTECT_SCHEME)?'':(string)$c['onvif_url'],
                     'rtsp_available'=>trim((string)($c['rtsp_url']??''))!=='','snapshot_available'=>trim((string)($c['snapshot_url']??''))!=='',
                     'manufacturer'=>(string)($c['manufacturer']??''),'model'=>(string)($c['model']??''),'firmware_version'=>(string)($c['firmware_version']??''),
                     'serial_number'=>(string)($c['serial_number']??''),'hardware_id'=>(string)($c['hardware_id']??''),'profile_count'=>(int)($c['profile_count']??0),

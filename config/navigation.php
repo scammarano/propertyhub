@@ -62,6 +62,7 @@ if (InstallationMode::isCentral()) {
 if (InstallationMode::isEdge()) {
     $edgeIntegrationItems=[];
     if(LocalIntegrationProvisioning::edgeEnabled('zkteco'))$edgeIntegrationItems[]=['code'=>'edge-integrations.zkbio','route'=>'edge-zkbio-lab','icon'=>'bi bi-shield-lock','label'=>'ZKBio API Lab','permission'=>'system.manage'];
+    if(LocalIntegrationProvisioning::edgeEnabled('unifi'))$edgeIntegrationItems[]=['code'=>'edge-integrations.unifi','route'=>'edge-unifi-lab','icon'=>'bi bi-shield-check','label'=>'UniFi · Access / Protect','permission'=>'system.manage'];
     if(LocalIntegrationProvisioning::edgeEnabled('vimar'))$edgeIntegrationItems[]=['code'=>'edge-integrations.vimar','route'=>'edge-vimar-lab','icon'=>'bi bi-house-gear','label'=>'Vimar · VIEW / By-me / KNX','permission'=>'system.manage'];
     $edgeIntegrationItems[]=['code'=>'edge-integrations.video','route'=>'edge-video-lab','icon'=>'bi bi-camera-video','label'=>'Video local · ONVIF / RTSP','permission'=>'system.manage'];
     return [
@@ -128,6 +129,7 @@ return [
                 ['code'=>'technology.inventory.topology','route'=>'site-topology','icon'=>'bi bi-map','label'=>'Sedes, garitas y conectividad','permission'=>'integrations.view'],
                 ['code'=>'technology.edge.agents','route'=>'edge-agents','icon'=>'bi bi-router','label'=>'Property Edge Agents','permission'=>'system.manage'],
                 ...(LocalIntegrationProvisioning::nodeEnabled('zkteco')?[['code'=>'technology.integrations.zkbio-lab','route'=>'zkbio-lab','icon'=>'bi bi-shield-lock','label'=>'ZKBio API Lab','permission'=>'system.manage']]:[]),
+                ...(LocalIntegrationProvisioning::nodeEnabled('unifi')?[['code'=>'technology.integrations.unifi-lab','route'=>'unifi-lab','icon'=>'bi bi-shield-check','label'=>'UniFi · Access / Protect','permission'=>'integrations.view']]:[]),
                 ['code'=>'technology.inventory.systems','route'=>'technology-inventory','icon'=>'bi bi-hdd-stack','label'=>'Equipos y activos','permission'=>'integrations.view'],
                 ['code'=>'technology.inventory.connectors','route'=>'connector-instances','icon'=>'bi bi-plug-fill','label'=>'Sistemas conectados','permission'=>'integrations.view'],
                 ['code'=>'technology.integrations.catalog','route'=>'integrations','icon'=>'bi bi-boxes','label'=>'Catálogo de integraciones','permission'=>'integrations.view'],

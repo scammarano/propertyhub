@@ -111,6 +111,7 @@ final class LocalIntegrationProvisioning
         return match($code){
             'vimar'=>['name'=>'Vimar Universal · provisionado por Central','target_type'=>'technology_gateway','manages'=>1,'direct_policy'=>'optional','product'=>'Vimar Universal Connector','mode'=>'Discovery local directo vía Edge','api'=>'VIEW / By-me / KNX / Elvox IP'],
             'zkteco'=>['name'=>'ZKBioSecurity · provisionado por Central','target_type'=>'platform_server','manages'=>1,'direct_policy'=>'forbidden','product'=>'ZKBioSecurity','mode'=>'API local vía Edge','api'=>'ZKBioSecurity API'],
+            'unifi'=>['name'=>'UniFi Console · provisionado por Central','target_type'=>'platform_server','manages'=>1,'direct_policy'=>'forbidden','product'=>'UniFi Access / Protect','mode'=>'API local vía Edge','api'=>'UniFi Access API · Protect Integration API'],
             'onvif'=>['name'=>'Video ONVIF / RTSP · provisionado por Central','target_type'=>'protocol_service','manages'=>1,'direct_policy'=>'optional','product'=>'ONVIF / RTSP','mode'=>'Discovery local vía Edge','api'=>'ONVIF / RTSP'],
             default=>['name'=>$name.' · provisionado por Central','target_type'=>'technology_gateway','manages'=>1,'direct_policy'=>'optional','product'=>$name,'mode'=>'Provisionado por Central','api'=>$name],
         };

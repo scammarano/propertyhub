@@ -51,6 +51,7 @@ final class SchemaManager
         if(!InstallationMode::isCentral()) $files[]=base_path('database/migrations/0041_vimar_direct_edge_discovery.sql');
         if(InstallationMode::isCentral()){ $files[]=base_path('database/migrations/0042_component_registry_release_lifecycle.sql'); $files[]=base_path('database/migrations/0043_installation_deployment_enrollment.sql'); $files[]=base_path('database/migrations/0044_property_portfolio_token_history.sql'); $files[]=base_path('database/migrations/0045_property_deployment_file_pre_node_edges.sql'); }
         $files[]=base_path('database/migrations/0046_camera_access_contextual_controls.sql');
+        if(!InstallationMode::isCentral()) $files[]=base_path('database/migrations/0047_unifi_access_protect_connector.sql');
         return $files;
     }
 

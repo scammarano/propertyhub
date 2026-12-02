@@ -504,6 +504,8 @@ final class EdgeConnectorLab
     public function testCamera(int $id): array
     {
         $this->assertEdge();$iid=$this->installationId();$stmt=$this->pdo->prepare('SELECT * FROM bh_edge_cameras WHERE id=? AND installation_id=? AND deleted_at IS NULL LIMIT 1');$stmt->execute([$id,$iid]);$camera=$stmt->fetch();if(!is_array($camera))throw new RuntimeException('Fuente de video no encontrada.');
+        // Fuentes importadas desde UniFi Protect no hablan ONVIF: se validan contra la Integration API.
+        if(UniFiEdgeService::isProtectSource($camera))return (new UniFiEdgeService($this->pdo))->testProtectSource($camera);
         $secret=EdgeSecretStore::decrypt((string)($camera['configuration_encrypted']??''));
         $client=new OnvifClient((string)$camera['onvif_url'],(string)($secret['username']??''),(string)($secret['password']??''),(bool)($secret['verify_tls']??true),12);
         try{
@@ -692,6 +694,7 @@ final class EdgeConnectorLab
 
     private function captureSnapshotFromSource(array $source,string $url,string $logicalUuid,string $logicalName): array
     {
+        if(str_starts_with(trim($url),UniFiEdgeService::PROTECT_SCHEME))return (new UniFiEdgeService($this->pdo))->protectSnapshot(trim($url),$logicalUuid,$logicalName);
         if(!extension_loaded('curl'))throw new RuntimeException('La extensión cURL no está disponible para capturar el snapshot.');$url=trim($url);if($url==='')throw new RuntimeException('El canal no publicó una URL de snapshot ONVIF.');
         $secret=EdgeSecretStore::decrypt((string)($source['configuration_encrypted']??''));$ch=curl_init($url);if($ch===false)throw new RuntimeException('No fue posible iniciar cURL para el snapshot.');
         $opts=[CURLOPT_RETURNTRANSFER=>true,CURLOPT_TIMEOUT=>12,CURLOPT_CONNECTTIMEOUT=>5,CURLOPT_FOLLOWLOCATION=>false,CURLOPT_SSL_VERIFYPEER=>(bool)($secret['verify_tls']??true),CURLOPT_SSL_VERIFYHOST=>(bool)($secret['verify_tls']??true)?2:0,CURLOPT_HTTPHEADER=>['Accept: image/jpeg,image/png,image/webp,*/*']];

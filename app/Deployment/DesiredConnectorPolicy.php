@@ -21,6 +21,7 @@ final class DesiredConnectorPolicy
             'zkteco_biosecurity','zkbio','zkbiosecurity','zkteco-biosecurity'=>'zkteco',
             'vimar_view','vimar_byme','vimar-view','vimar-byme'=>'vimar',
             'video','rtsp','video_onvif','video-onvif'=>'onvif',
+            'ubiquiti','ubiquiti_unifi','unifi_access','unifi_protect','unifi-access','unifi-protect'=>'unifi',
             default=>$code,
         };
     }

@@ -1,31 +1,43 @@
 {
   "manifest_version": 1,
-  "connector_version": "0.1.0",
-  "requires_core": ">=0.2.0",
+  "connector_version": "0.2.0",
+  "requires_core": ">=0.14.66",
   "configuration_secrets_must_be_encrypted": true,
   "code": "unifi",
   "name": "Ubiquiti UniFi",
+  "vendor": "Ubiquiti",
   "domains": [
     "access",
     "video",
     "network"
   ],
   "integration_modes": [
-    "UniFi Access OpenAPI",
-    "UniFi Protect local integration",
-    "UniFi Network local API",
-    "Site Manager API",
-    "External Hotspot API"
+    "UniFi Access API (local, vía Property Edge)",
+    "UniFi Protect Integration API (local, vía Property Edge)",
+    "UniFi Network local API (planificado)"
   ],
   "capabilities": [
     "door_access",
-    "credentials",
+    "remote_open",
+    "visitor_credentials",
+    "qr_credentials",
     "access_events",
     "cameras",
+    "camera_snapshots",
+    "camera_access_links"
+  ],
+  "planned_capabilities": [
+    "user_credentials",
+    "access_policies",
     "recordings",
     "access_points",
     "guest_clients",
     "hotspot_vouchers"
   ],
-  "status": "planned"
+  "target_types": [
+    "platform_server"
+  ],
+  "manages_downstream_assets": true,
+  "direct_device_policy": "forbidden",
+  "status": "beta"
 }
