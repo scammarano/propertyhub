@@ -196,6 +196,28 @@ final class RepositoryService
         return $desired;
     }
 
+    public function installationNodeEdition(int $installationId): string
+    {
+        $stmt=$this->pdo->prepare('SELECT metadata_json FROM bh_repo_installations WHERE id=? LIMIT 1');$stmt->execute([$installationId]);
+        $meta=json_decode((string)$stmt->fetchColumn(),true);
+        return NodeEdition::normalize(is_array($meta)?(string)($meta['node_edition']??''):'');
+    }
+
+    public function saveInstallationNodeEdition(int $installationId,string $edition,?int $userId=null): string
+    {
+        $this->assertCentral();
+        $edition=strtolower(trim($edition));
+        if(!NodeEdition::isValid($edition))throw new InvalidArgumentException('Edición del Property Node no válida.');
+        $stmt=$this->pdo->prepare("SELECT metadata_json,COALESCE(instance_role,'building_node') instance_role FROM bh_repo_installations WHERE id=? LIMIT 1");$stmt->execute([$installationId]);$row=$stmt->fetch();
+        if(!is_array($row))throw new RuntimeException('La instalación no existe.');
+        if((string)$row['instance_role']!=='building_node')throw new RuntimeException('La edición solo aplica a un Property Node.');
+        $meta=json_decode((string)$row['metadata_json'],true);if(!is_array($meta))$meta=[];
+        $meta['node_edition']=$edition;$meta['node_edition_updated_at']=date(DATE_ATOM);$meta['node_edition_updated_by']=$userId;
+        $this->pdo->prepare('UPDATE bh_repo_installations SET metadata_json=? WHERE id=?')->execute([json_encode($meta,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE),$installationId]);
+        try{$this->pdo->prepare("UPDATE bh_repo_installation_plans SET node_edition=? WHERE registered_installation_id=?")->execute([$edition,$installationId]);}catch(Throwable $e){}
+        return $edition;
+    }
+
     public function compatibilityMatrix(): array
     {
         $apis=$this->vendorApis();$connectors=$this->connectorCatalog();$byCode=[];foreach($connectors as $c)$byCode[$c['code']]=$c;
@@ -233,6 +255,8 @@ final class RepositoryService
         $environment = trim((string)($data['environment_type'] ?? 'production'));
         $cloneSource = strtoupper(trim((string)($data['clone_source_code'] ?? '')));
         $notes = trim((string)($data['notes'] ?? ''));
+        $edition = strtolower(trim((string)($data['node_edition'] ?? NodeEdition::DEFAULT)));
+        if (!NodeEdition::isValid($edition)) throw new InvalidArgumentException('Edición del Property Node no válida.');
         $technology = array_values(array_unique(array_filter(array_map(
             static fn($v): string => preg_replace('/[^a-z0-9_-]/', '', strtolower((string)$v)) ?: '',
             (array)($data['technology'] ?? [])
@@ -275,12 +299,12 @@ final class RepositoryService
             $tokenId = (int)$this->pdo->lastInsertId();
 
             $stmt = $this->pdo->prepare(
-                "INSERT INTO bh_repo_installation_plans (plan_uuid,installation_code,installation_name,installation_type,planned_base_url,update_channel,data_scope,environment_type,clone_source_code,status,technology_json,notes,registration_token_id,created_by) "
-                ."VALUES (?,?,?,?,?,?,?,?,?,'token_issued',?,?,?,?) "
-                ."ON DUPLICATE KEY UPDATE installation_name=VALUES(installation_name),installation_type=VALUES(installation_type),planned_base_url=VALUES(planned_base_url),update_channel=VALUES(update_channel),data_scope=VALUES(data_scope),environment_type=VALUES(environment_type),clone_source_code=VALUES(clone_source_code),status='token_issued',technology_json=VALUES(technology_json),notes=VALUES(notes),registration_token_id=VALUES(registration_token_id),created_by=VALUES(created_by),registered_installation_id=NULL,registered_at=NULL"
+                "INSERT INTO bh_repo_installation_plans (plan_uuid,installation_code,installation_name,installation_type,node_edition,planned_base_url,update_channel,data_scope,environment_type,clone_source_code,status,technology_json,notes,registration_token_id,created_by) "
+                ."VALUES (?,?,?,?,?,?,?,?,?,?,'token_issued',?,?,?,?) "
+                ."ON DUPLICATE KEY UPDATE installation_name=VALUES(installation_name),installation_type=VALUES(installation_type),node_edition=VALUES(node_edition),planned_base_url=VALUES(planned_base_url),update_channel=VALUES(update_channel),data_scope=VALUES(data_scope),environment_type=VALUES(environment_type),clone_source_code=VALUES(clone_source_code),status='token_issued',technology_json=VALUES(technology_json),notes=VALUES(notes),registration_token_id=VALUES(registration_token_id),created_by=VALUES(created_by),registered_installation_id=NULL,registered_at=NULL"
             );
             $stmt->execute([
-                $planUuid,$code,$name,$type,$baseUrl !== '' ? $baseUrl : null,$channel,$scope,$environment,$cloneSource !== '' ? $cloneSource : null,
+                $planUuid,$code,$name,$type,$edition,$baseUrl !== '' ? $baseUrl : null,$channel,$scope,$environment,$cloneSource !== '' ? $cloneSource : null,
                 json_encode($technology,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES),
                 $notes !== '' ? $notes : null,$tokenId,$userId
             ]);

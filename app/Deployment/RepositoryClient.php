@@ -77,6 +77,8 @@ final class RepositoryClient
         self::persistCanonicalUrl((string)$result['base_url']);$response=(array)$result['data'];self::verifyManifest($response);
         try{LocalIntegrationProvisioning::reconcileNodeDesired((array)($response['manifest']['desired_connectors']??[]));}
         catch(Throwable $e){ErrorReporter::report($e,['operation'=>'central_desired_connector_reconcile']);}
+        try{$edition=$response['manifest']['node_edition']??null;if(is_string($edition)&&$edition!=='')NodeEdition::apply($edition,'central_manifest');}
+        catch(Throwable $e){ErrorReporter::report($e,['operation'=>'central_node_edition_apply']);}
         return $response+['_endpoint'=>$result['endpoint'],'_transport_mode'=>$result['mode']];
     }
 

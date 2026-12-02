@@ -143,6 +143,6 @@ final class AuthManager
         if (($user['portal'] ?? '') === 'resident') return 'resident-home';
         if (InstallationMode::isCentral()) return 'repository-dashboard';
         if (InstallationMode::isEdge()) return 'edge-dashboard';
-        return 'dashboard';
+        return NodeEdition::isCowork() ? 'cowork-home' : 'dashboard';
     }
 }

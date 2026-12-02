@@ -47,6 +47,37 @@ final class NodeRepository
         $this->audit('installation.update','installation',$this->installationId(),['name'=>$name,'type'=>$type]);
     }
 
+    /** Resumen de la edición Cowork: espacios, accesos y actividad del día. */
+    public function coworkOverview(): array
+    {
+        $id = $this->installationId();
+        $q = function (string $sql, array $params = []) use ($id) {
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute(array_merge([$id], $params));
+            return $stmt;
+        };
+        $spaces = $q("SELECT a.id,a.code,a.name,a.area_type,a.is_reservable,a.capacity,a.opening_time,a.closing_time,a.status,COALESCE(p.name,'') property_name FROM bh_areas a LEFT JOIN bh_properties p ON p.id=a.property_id WHERE a.installation_id=? ORDER BY FIELD(a.area_type,'office','reservable','common') DESC,a.name LIMIT 200")->fetchAll(PDO::FETCH_ASSOC);
+        $offices = array_values(array_filter($spaces, static fn(array $a): bool => $a['area_type'] === 'office'));
+        $rooms = array_values(array_filter($spaces, static fn(array $a): bool => $a['area_type'] !== 'office' && (int) $a['is_reservable'] === 1));
+        $accessPoints = (int) $q("SELECT COUNT(*) FROM bh_access_points WHERE installation_id=?")->fetchColumn();
+        $eventsToday = $q("SELECT result,COUNT(*) total FROM bh_access_events WHERE installation_id=? AND event_time>=CURDATE() GROUP BY result")->fetchAll(PDO::FETCH_KEY_PAIR);
+        $recent = $q("SELECT e.event_time,e.event_type,e.result,e.source_system,COALESCE(ap.name,'') access_name,TRIM(CONCAT(COALESCE(pe.first_name,''),' ',COALESCE(pe.last_name,''))) person_name FROM bh_access_events e LEFT JOIN bh_access_points ap ON ap.id=e.access_point_id LEFT JOIN bh_people pe ON pe.id=e.person_id WHERE e.installation_id=? ORDER BY e.event_time DESC LIMIT 10")->fetchAll(PDO::FETCH_ASSOC);
+        $visitorsToday = (int) $q("SELECT COUNT(*) FROM bh_invitations WHERE installation_id=? AND DATE(created_at)=CURDATE()")->fetchColumn();
+        return [
+            'offices' => $offices,
+            'rooms' => $rooms,
+            'metrics' => [
+                'offices' => count($offices),
+                'rooms' => count($rooms),
+                'access_points' => $accessPoints,
+                'openings_today' => (int) ($eventsToday['success'] ?? 0),
+                'denied_today' => (int) ($eventsToday['denied'] ?? 0),
+                'invitations_today' => $visitorsToday,
+            ],
+            'recent_events' => $recent,
+        ];
+    }
+
     public function dashboardMetrics(): array
     {
         $id = $this->installationId();

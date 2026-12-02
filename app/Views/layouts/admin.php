@@ -1,8 +1,9 @@
 <?php
-$theme = UiTheme::sanitize(['preset'=>'violet','primary'=>'#5a40d6','sidebar'=>'#15182b','appearance'=>'light','density'=>'compact','table_density'=>'compact','kpi_style'=>'soft']);
+$edition = NodeEdition::info();
+$theme = UiTheme::sanitize(NodeEdition::theme(['preset'=>'violet','primary'=>'#5a40d6','sidebar'=>'#15182b','appearance'=>'light','density'=>'compact','table_density'=>'compact','kpi_style'=>'soft']));
 $user = current_user() ?? [];
 $currentRoute = route_name();
-$navigation = config('navigation', []);
+$navigation = InstallationMode::isNode() ? NodeEdition::filterNavigation(config('navigation', [])) : config('navigation', []);
 $menu = sidebar_menu_for_user($navigation);
 $activeCode = sidebar_active_code($navigation, $currentRoute);
 $isCentral = InstallationMode::isCentral();
@@ -14,7 +15,7 @@ $currentUri = (string)($_SERVER['REQUEST_URI'] ?? '');
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title><?=e($title ?? config('app.name'))?> · <?= $isCentral?'Property Hub Central':'Operaciones' ?></title>
+<title><?=e($title ?? config('app.name'))?> · <?= $isCentral?'Property Hub Central':e($edition['brand_name']) ?></title>
 <style><?=UiTheme::css($theme)?></style>
 <link rel="stylesheet" href="<?=asset('assets/vendor/2cam-ui/assets/adminlte/adminlte.min.css')?>">
 <link rel="stylesheet" href="<?=asset('assets/vendor/2cam-ui/assets/css/2cam-adminlte.css')?>">
@@ -23,12 +24,12 @@ $currentUri = (string)($_SERVER['REQUEST_URI'] ?? '');
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 <link rel="stylesheet" href="<?=asset('assets/css/building-admin.css')?>">
 </head>
-<body class="layout-fixed sidebar-expand-lg sidebar-mini bg-body-tertiary cam-adminlte cam-ui-v1 density-<?=e($theme['density'])?> table-<?=e($theme['table_density'])?> kpi-<?=e($theme['kpi_style'])?>">
+<body class="layout-fixed sidebar-expand-lg sidebar-mini bg-body-tertiary cam-adminlte cam-ui-v1 density-<?=e($theme['density'])?> table-<?=e($theme['table_density'])?> kpi-<?=e($theme['kpi_style'])?> edition-<?=e($edition['code'])?>">
 <script src="<?=asset('assets/vendor/2cam-ui/assets/js/2cam-sidebar-bootstrap.js')?>"></script>
 <div class="app-wrapper">
 <nav class="app-header navbar navbar-expand bg-body shadow-sm px-2 px-md-3">
   <a class="nav-link cam-sidebar-toggle" data-lte-toggle="sidebar" href="#" role="button" aria-label="Abrir o cerrar menú"><i class="bi bi-list"></i></a>
-  <span class="cam-header-context ms-1 ms-md-2"><strong><?=e(config('app.instance_name'))?></strong><small><?=e(strtoupper((string)($user['role'] ?? 'OPERADOR')))?> · <?= $isCentral?'Property Hub Central':'Consola de operaciones' ?></small></span>
+  <span class="cam-header-context ms-1 ms-md-2"><strong><?=e(config('app.instance_name'))?></strong><small><?=e(strtoupper((string)($user['role'] ?? 'OPERADOR')))?> · <?= $isCentral?'Property Hub Central':e($edition['console_label']) ?></small></span>
   <div class="ms-auto d-flex align-items-center gap-2">
     <span class="badge text-bg-success d-none d-md-inline">Local disponible</span>
     <div class="dropdown">
@@ -42,10 +43,10 @@ $currentUri = (string)($_SERVER['REQUEST_URI'] ?? '');
   </div>
 </nav>
 <?=SidebarRenderer::render([
-    'home_url' => url($isCentral?'repository-dashboard':'dashboard'),
-    'brand_name' => 'Property Hub',
+    'home_url' => url($isCentral?'repository-dashboard':(InstallationMode::isNode() && NodeEdition::isCowork()?'cowork-home':'dashboard')),
+    'brand_name' => $isCentral ? 'Property Hub' : (string)$edition['brand_name'],
     'company_name' => (string)config('app.instance_name'),
-    'brand_mark' => 'PH',
+    'brand_mark' => $isCentral ? 'PH' : (string)$edition['brand_mark'],
     'site_code' => (string)config('app.instance_code'),
     'role' => strtoupper((string)($user['role'] ?? 'OPERADOR')),
 ], $menu, $currentUri, $activeCode)?>

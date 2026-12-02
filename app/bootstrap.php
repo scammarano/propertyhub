@@ -14,6 +14,7 @@ require_once __DIR__.'/Install/SchemaManager.php';
 require_once __DIR__.'/Install/DemoDataCleaner.php';
 require_once __DIR__.'/Seeders/CatalogSeeder.php';
 require_once __DIR__.'/Deployment/InstallationMode.php';
+require_once __DIR__.'/Deployment/NodeEdition.php';
 require_once __DIR__.'/Deployment/DesiredConnectorPolicy.php';
 require_once __DIR__.'/Deployment/ComponentRegistryService.php';
 require_once __DIR__.'/Deployment/ConnectionRegistry.php';
