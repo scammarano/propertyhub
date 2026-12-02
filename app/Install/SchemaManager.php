@@ -55,6 +55,7 @@ final class SchemaManager
         if(InstallationMode::isCentral()) $files[]=base_path('database/migrations/0048_central_github_update_source.sql');
         if(!InstallationMode::isCentral()) $files[]=base_path('database/migrations/0049_node_editions.sql');
         if(!InstallationMode::isCentral()) $files[]=base_path('database/migrations/0051_cowork_module.sql');
+        if(!InstallationMode::isCentral()) $files[]=base_path('database/migrations/0052_cowork_portal_unifi_access.sql');
         if(InstallationMode::isCentral()) $files[]=base_path('database/migrations/0050_central_node_editions.sql');
         return $files;
     }

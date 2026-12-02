@@ -26,8 +26,45 @@ final class CoworkService
 
     private ?int $installationId = null;
 
+    /** Avisos no bloqueantes (p. ej. acceso UniFi) para mostrar al usuario. */
+    public array $notices = [];
+
     public function __construct(private readonly PDO $pdo)
     {
+    }
+
+    /** Ejecuta una acción secundaria (acceso, mensajería) sin bloquear la operación principal. */
+    private function sideEffect(string $label, callable $fn): void
+    {
+        try {
+            $msg = $fn();
+            if (is_string($msg) && $msg !== '') $this->notices[] = $msg;
+        } catch (Throwable $e) {
+            $this->notices[] = $label.': '.$e->getMessage();
+            if (class_exists('ErrorReporter')) ErrorReporter::report($e, ['operation' => 'cowork_side_effect', 'label' => $label]);
+            // En la web, el aviso llega al usuario sin bloquear la operación principal.
+            if (PHP_SAPI !== 'cli' && function_exists('flash') && session_status() === PHP_SESSION_ACTIVE) flash('warning', $label.': '.$e->getMessage());
+        }
+    }
+
+    private function access(): CoworkAccessService
+    {
+        return new CoworkAccessService($this->pdo);
+    }
+
+    private function accessSyncPeople(array $personIds): void
+    {
+        foreach (array_unique(array_filter(array_map('intval', $personIds))) as $pid) {
+            $this->sideEffect('UniFi', function () use ($pid) {
+                $r = $this->access()->syncPerson($pid);
+                return in_array($r['status'], ['error'], true) ? $r['message'] : '';
+            });
+        }
+    }
+
+    private function clientPersonIds(int $clientId): array
+    {
+        return array_column($this->all('SELECT person_id FROM bh_cowork_client_members WHERE client_id=? AND installation_id=?', [$clientId, $this->installationId()]), 'person_id');
     }
 
     public function installationId(): int
@@ -152,7 +189,24 @@ final class CoworkService
     public function settings(): array
     {
         $row = $this->one('SELECT * FROM bh_cowork_settings WHERE installation_id=?', [$this->installationId()]);
-        return $row ?? ['installation_id' => $this->installationId(), 'currency' => 'USD', 'tax_label' => 'IVA', 'tax_rate' => '0.000', 'invoice_prefix' => 'CW', 'invoice_due_days' => 5, 'room_hourly_rate' => '0.00'];
+        return ($row ?? ['installation_id' => $this->installationId(), 'currency' => 'USD', 'tax_label' => 'IVA', 'tax_rate' => '0.000', 'invoice_prefix' => 'CW', 'invoice_due_days' => 5, 'room_hourly_rate' => '0.00'])
+            + ['access_margin_minutes' => 15, 'booking_qr_enabled' => 1, 'member_sync_enabled' => 1, 'member_pin_enabled' => 1, 'portal_cancel_minutes' => 60, 'portal_max_booking_hours' => '4.00', 'portal_booking_days_ahead' => 30];
+    }
+
+    public function saveAccessSettings(array $data): array
+    {
+        $this->exec('INSERT IGNORE INTO bh_cowork_settings (installation_id) VALUES (?)', [$this->installationId()]);
+        $this->exec('UPDATE bh_cowork_settings SET access_margin_minutes=?,booking_qr_enabled=?,member_sync_enabled=?,member_pin_enabled=?,portal_cancel_minutes=?,portal_max_booking_hours=?,portal_booking_days_ahead=? WHERE installation_id=?', [
+            max(0, min(120, (int) ($data['access_margin_minutes'] ?? 15))),
+            !empty($data['booking_qr_enabled']) ? 1 : 0,
+            !empty($data['member_sync_enabled']) ? 1 : 0,
+            !empty($data['member_pin_enabled']) ? 1 : 0,
+            max(0, min(1440, (int) ($data['portal_cancel_minutes'] ?? 60))),
+            max(0, min(24, round((float) str_replace(',', '.', (string) ($data['portal_max_booking_hours'] ?? 4)), 2))),
+            max(1, min(365, (int) ($data['portal_booking_days_ahead'] ?? 30))),
+            $this->installationId(),
+        ]);
+        return $this->settings();
     }
 
     public function saveSettings(array $data): array
@@ -247,12 +301,14 @@ final class CoworkService
             'status' => $status,
             'notes' => ($v = trim((string) ($data['notes'] ?? ''))) !== '' ? $v : null,
         ];
-        return (int) $this->transaction(function () use ($fields, $id, $userId, $type) {
+        $this->pendingSyncClient = null;
+        $savedId = (int) $this->transaction(function () use ($fields, $id, $userId, $type) {
             if ($id !== null) {
                 $current = $this->client($id);
                 $sets = implode(',', array_map(static fn(string $k): string => $k.'=?', array_keys($fields)));
                 $this->exec("UPDATE bh_cowork_clients SET {$sets} WHERE id=? AND installation_id=?", array_merge(array_values($fields), [$id, $this->installationId()]));
                 if ($type === 'individual' && empty($current['person_id'])) $this->linkIndividualPerson($id, $fields, $userId);
+                if ($current['status'] !== $fields['status']) $this->pendingSyncClient = $id;
                 return $id;
             }
             $code = $this->nextCode('bh_cowork_clients', 'client_code', 'CL-');
@@ -262,7 +318,11 @@ final class CoworkService
             if ($type === 'individual') $this->linkIndividualPerson($newId, $fields, $userId);
             return $newId;
         });
+        if ($this->pendingSyncClient !== null) $this->accessSyncPeople($this->clientPersonIds($this->pendingSyncClient));
+        return $savedId;
     }
+
+    private ?int $pendingSyncClient = null;
 
     /** Un cliente persona es también su propio miembro titular. */
     private function linkIndividualPerson(int $clientId, array $fields, ?int $userId): void
@@ -299,7 +359,7 @@ final class CoworkService
         $this->client($clientId);
         $role = self::enum((string) ($data['member_role'] ?? 'member'), self::MEMBER_ROLES, 'Rol');
         $canBook = !empty($data['can_book_rooms']) ? 1 : 0;
-        return (int) $this->transaction(function () use ($clientId, $data, $role, $canBook) {
+        $personId = (int) $this->transaction(function () use ($clientId, $data, $role, $canBook) {
             $personId = (int) ($data['person_id'] ?? 0);
             if ($personId > 0) {
                 if (!$this->one('SELECT id FROM bh_people WHERE id=? AND installation_id=?', [$personId, $this->installationId()])) throw new RuntimeException('La persona no existe.');
@@ -310,14 +370,17 @@ final class CoworkService
                 [$this->installationId(), $clientId, $personId, $role, $canBook]);
             return $personId;
         });
+        $this->accessSyncPeople([$personId]);
+        return $personId;
     }
 
     public function setMemberStatus(int $memberId, string $status): int
     {
         $status = $status === 'active' ? 'active' : 'inactive';
-        $row = $this->one('SELECT client_id FROM bh_cowork_client_members WHERE id=? AND installation_id=?', [$memberId, $this->installationId()]);
+        $row = $this->one('SELECT client_id,person_id FROM bh_cowork_client_members WHERE id=? AND installation_id=?', [$memberId, $this->installationId()]);
         if (!$row) throw new RuntimeException('El miembro no existe.');
         $this->exec('UPDATE bh_cowork_client_members SET status=? WHERE id=?', [$status, $memberId]);
+        $this->accessSyncPeople([(int) $row['person_id']]);
         return (int) $row['client_id'];
     }
 
@@ -440,7 +503,7 @@ final class CoworkService
             'status' => $status,
             'notes' => ($v = trim((string) ($data['notes'] ?? ''))) !== '' ? $v : null,
         ];
-        return (int) $this->transaction(function () use ($fields, $userId, $mode, $areaId, $start, $end, $status) {
+        $contractId = (int) $this->transaction(function () use ($fields, $userId, $mode, $areaId, $start, $end, $status) {
             if ($areaId > 0 && $mode === 'monthly' && $status === 'active') $this->assertOfficeFree($areaId, $start, $end, null);
             $number = $this->nextCode('bh_cowork_contracts', 'contract_number', 'CT-'.substr($start, 0, 4).'-');
             $cols = array_merge(['installation_id', 'contract_number', 'created_by'], array_keys($fields));
@@ -450,6 +513,8 @@ final class CoworkService
             if ($status === 'active') $this->exec("UPDATE bh_cowork_clients SET status='active' WHERE id=? AND status='prospect'", [$fields['client_id']]);
             return $id;
         });
+        if ($mode === 'monthly') $this->accessSyncPeople($this->clientPersonIds((int) $fields['client_id']));
+        return $contractId;
     }
 
     /** Una oficina no puede tener dos contratos mensuales activos que se solapen. */
@@ -475,6 +540,7 @@ final class CoworkService
             $this->exec("UPDATE bh_cowork_contracts SET status=?{$extra} WHERE id=?", $params);
             if ($status === 'active' && $contract['rental_mode'] === 'monthly') $this->grantMonthlyAllowance($id, date('Y-m'), $userId);
         });
+        if ($contract['rental_mode'] === 'monthly') $this->accessSyncPeople($this->clientPersonIds((int) $contract['client_id']));
     }
 
     // ------------------------------------------------------------------ horas de sala
@@ -597,13 +663,14 @@ final class CoworkService
         return $this->prepareBooking($data, false);
     }
 
-    public function createBooking(array $data, ?int $userId = null): int
+    public function createBooking(array $data, ?int $userId = null, string $source = 'staff'): int
     {
-        return (int) $this->transaction(function () use ($data, $userId) {
+        $source = in_array($source, ['staff', 'portal', 'chatbot', 'api'], true) ? $source : 'staff';
+        $bookingId = (int) $this->transaction(function () use ($data, $userId, $source) {
             $q = $this->prepareBooking($data, true);
             $code = 'BK-'.date('ymd').'-'.strtoupper(bin2hex(random_bytes(3)));
-            $this->exec('INSERT INTO bh_cowork_bookings (installation_id,booking_code,booking_kind,client_id,contract_id,area_id,person_id,starts_at,ends_at,hours,credit_hours,billable_hours,unit_price,amount,currency,status,notes,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,\'confirmed\',?,?)',
-                [$this->installationId(), $code, $q['kind'], $q['client_id'], $q['contract_id'], $q['area_id'], $q['person_id'], $q['starts_at'], $q['ends_at'], $q['hours'], $q['credit_hours'], $q['billable_hours'], $q['unit_price'], $q['amount'], $q['currency'], $q['notes'], $userId]);
+            $this->exec('INSERT INTO bh_cowork_bookings (installation_id,booking_code,public_uuid,booking_kind,client_id,contract_id,area_id,person_id,starts_at,ends_at,hours,credit_hours,billable_hours,unit_price,amount,currency,status,source,notes,created_by) VALUES (?,?,UUID(),?,?,?,?,?,?,?,?,?,?,?,?,?,\'confirmed\',?,?,?)',
+                [$this->installationId(), $code, $q['kind'], $q['client_id'], $q['contract_id'], $q['area_id'], $q['person_id'], $q['starts_at'], $q['ends_at'], $q['hours'], $q['credit_hours'], $q['billable_hours'], $q['unit_price'], $q['amount'], $q['currency'], $source, $q['notes'], $userId]);
             $bookingId = (int) $this->pdo->lastInsertId();
             if ($q['credit_hours'] > 0) {
                 $allocation = $this->allocate($q['client_id'], $q['credit_hours'], $q['starts_at']);
@@ -618,6 +685,8 @@ final class CoworkService
             }
             return $bookingId;
         });
+        $this->sideEffect('QR de acceso', fn() => $this->access()->provisionBooking($bookingId, $userId));
+        return $bookingId;
     }
 
     private function prepareBooking(array $data, bool $lock): array
@@ -746,6 +815,7 @@ final class CoworkService
             }
             $this->exec("UPDATE bh_cowork_bookings SET status='cancelled',cancelled_at=NOW(),invoice_id=NULL WHERE id=?", [$id]);
         });
+        $this->sideEffect('QR de acceso', fn() => $this->access()->revokeBooking($id, $userId));
     }
 
     public function setBookingStatus(int $id, string $status): void
@@ -754,6 +824,79 @@ final class CoworkService
         $b = $this->booking($id);
         if ($b['status'] === 'cancelled') throw new RuntimeException('La reserva está cancelada.');
         $this->exec('UPDATE bh_cowork_bookings SET status=? WHERE id=?', [$status, $id]);
+    }
+
+    // ------------------------------------------------------------------ disponibilidad
+
+    /**
+     * Ocupación de un día por espacio: horario, bloques ocupados y huecos libres.
+     * Sirve al calendario, a Mi Espacio y (más adelante) al chatbot.
+     * @return list<array<string,mixed>>
+     */
+    public function availability(string $date, string $kind = 'room', ?int $areaId = null, bool $withClients = true): array
+    {
+        $date = self::date($date, true, 'fecha');
+        $spaces = $this->spaces();
+        $list = $kind === 'office' ? $spaces['offices'] : ($kind === 'all' ? array_merge($spaces['rooms'], $spaces['offices']) : $spaces['rooms']);
+        if ($areaId) $list = array_values(array_filter($list, static fn($a) => (int) $a['id'] === $areaId));
+        if (!$list) return [];
+        $ids = array_map(static fn($a) => (int) $a['id'], $list);
+        $rows = $this->all('SELECT b.area_id,b.starts_at,b.ends_at,b.booking_code,b.person_id,b.client_id,c.display_name client_name FROM bh_cowork_bookings b JOIN bh_cowork_clients c ON c.id=b.client_id WHERE b.installation_id=? AND b.status IN (\'confirmed\',\'completed\') AND b.starts_at<? AND b.ends_at>? AND b.area_id IN ('.implode(',', $ids).') ORDER BY b.starts_at',
+            [$this->installationId(), $date.' 23:59:59', $date.' 00:00:00']);
+        $monthly = [];
+        foreach ($this->all("SELECT area_id,contract_number FROM bh_cowork_contracts WHERE installation_id=? AND status='active' AND rental_mode='monthly' AND area_id IS NOT NULL AND starts_on<=? AND COALESCE(ends_on,'9999-12-31')>=?", [$this->installationId(), $date, $date]) as $m) $monthly[(int) $m['area_id']] = $m['contract_number'];
+        $out = [];
+        foreach ($list as $a) {
+            $open = $date.' '.($a['opening_time'] ?: '07:00:00');
+            $close = $date.' '.($a['closing_time'] ?: '21:00:00');
+            $busy = [];
+            if (isset($monthly[(int) $a['id']])) {
+                $busy[] = ['start' => $open, 'end' => $close, 'label' => 'Alquiler mensual '.$monthly[(int) $a['id']]];
+            }
+            foreach ($rows as $r) {
+                if ((int) $r['area_id'] !== (int) $a['id']) continue;
+                $busy[] = ['start' => max($open, (string) $r['starts_at']), 'end' => min($close, (string) $r['ends_at']), 'label' => $withClients ? $r['client_name'] : 'Ocupado', 'booking_code' => $withClients ? $r['booking_code'] : null, 'person_id' => (int) $r['person_id'], 'client_id' => (int) $r['client_id']];
+            }
+            usort($busy, static fn($x, $y) => strcmp($x['start'], $y['start']));
+            $free = [];
+            $cursor = $open;
+            foreach ($busy as $b) {
+                if ($b['start'] > $cursor) $free[] = ['start' => $cursor, 'end' => $b['start']];
+                if ($b['end'] > $cursor) $cursor = $b['end'];
+            }
+            if ($cursor < $close) $free[] = ['start' => $cursor, 'end' => $close];
+            $out[] = ['area' => $a, 'open' => $open, 'close' => $close, 'busy' => $busy, 'free' => $free];
+        }
+        return $out;
+    }
+
+    /**
+     * Espacios con un hueco libre de al menos $minutes en la fecha (opcionalmente desde una hora y para N personas).
+     * @return list<array{area_id:int,area_name:string,capacity:?int,start:string,end:string,rate:float}>
+     */
+    public function findFreeSlots(string $date, int $minutes, int $people = 0, string $kind = 'room', ?string $fromTime = null): array
+    {
+        $minutes = max(15, min(12 * 60, $minutes));
+        $settings = $this->settings();
+        $now = date('Y-m-d H:i:s');
+        $from = $fromTime !== null && preg_match('/^\d{2}:\d{2}$/', $fromTime) ? $date.' '.$fromTime.':00' : null;
+        $out = [];
+        foreach ($this->availability($date, $kind, null, false) as $row) {
+            $a = $row['area'];
+            if ($people > 0 && (int) ($a['capacity'] ?? 0) > 0 && (int) $a['capacity'] < $people) continue;
+            foreach ($row['free'] as $f) {
+                $start = max($f['start'], $now, $from ?? '0000');
+                // Redondea al siguiente cuarto de hora.
+                $ts = strtotime($start);
+                $ts = (int) (ceil($ts / 900) * 900);
+                $start = date('Y-m-d H:i:s', $ts);
+                if (strtotime($f['end']) - $ts >= $minutes * 60) {
+                    $out[] = ['area_id' => (int) $a['id'], 'area_name' => (string) $a['name'], 'capacity' => $a['capacity'] !== null ? (int) $a['capacity'] : null, 'start' => $start, 'end' => (string) $f['end'], 'rate' => (float) $a['base_rate'] > 0 ? (float) $a['base_rate'] : (float) $settings['room_hourly_rate']];
+                }
+            }
+        }
+        usort($out, static fn($x, $y) => strcmp($x['start'], $y['start']) ?: strcmp($x['area_name'], $y['area_name']));
+        return $out;
     }
 
     // ------------------------------------------------------------------ facturación
@@ -1008,6 +1151,23 @@ final class CoworkService
     public static function fmtMoney(float|string|null $value, string $currency = 'USD'): string
     {
         return $currency.' '.number_format((float) $value, 2, ',', '.');
+    }
+
+    /** "miércoles 2 de diciembre" (con año si no es el actual). */
+    public static function fmtDay(string $date): string
+    {
+        $ts = strtotime($date);
+        if ($ts === false) return $date;
+        $days = [1 => 'lunes', 2 => 'martes', 3 => 'miércoles', 4 => 'jueves', 5 => 'viernes', 6 => 'sábado', 7 => 'domingo'];
+        $months = [1 => 'enero', 2 => 'febrero', 3 => 'marzo', 4 => 'abril', 5 => 'mayo', 6 => 'junio', 7 => 'julio', 8 => 'agosto', 9 => 'septiembre', 10 => 'octubre', 11 => 'noviembre', 12 => 'diciembre'];
+        return $days[(int) date('N', $ts)].' '.date('j', $ts).' de '.$months[(int) date('n', $ts)].(date('Y', $ts) !== date('Y') ? ' de '.date('Y', $ts) : '');
+    }
+
+    public static function fmtMonth(string $date): string
+    {
+        $months = [1 => 'Enero', 2 => 'Febrero', 3 => 'Marzo', 4 => 'Abril', 5 => 'Mayo', 6 => 'Junio', 7 => 'Julio', 8 => 'Agosto', 9 => 'Septiembre', 10 => 'Octubre', 11 => 'Noviembre', 12 => 'Diciembre'];
+        $ts = strtotime($date) ?: time();
+        return $months[(int) date('n', $ts)].' '.date('Y', $ts);
     }
 
     public static function fmtHours(float|string|null $value): string

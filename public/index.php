@@ -82,6 +82,9 @@ try {
     if ($route === 'presence-ping' && is_post()) {
         verify_csrf();(new ResidentSecurityService())->touchPresence();http_response_code(204);exit;
     }
+    // Las cuentas de miembros Cowork solo usan el portal Mi Espacio.
+    if (strtoupper((string)(current_user()['role'] ?? '')) === 'MEMBER' && !str_starts_with($route, 'mi-espacio')) redirect('mi-espacio');
+    if (str_starts_with($route, 'mi-espacio')) CoworkPortalRoutes::handle($route);
     if ($route === 'mail-settings-save' && is_post()) {
         require_permission('system.manage');verify_csrf();(new ResidentSecurityService())->saveMailSettings($_POST);flash('success','Correo saliente guardado.');redirect('user-activity');
     }

@@ -18,7 +18,7 @@ ksort($byDate);
         <a class="btn btn-outline-secondary" href="<?=url('cowork-bookings', ['span' => $span])?>">Hoy</a>
         <a class="btn btn-outline-secondary" href="<?=url('cowork-bookings', ['date' => $next, 'span' => $span])?>"><i class="bi bi-chevron-right"></i></a>
       </div>
-      <strong><?= $span === 'week' ? e(date('d/m', strtotime($day)).' – '.date('d/m/Y', strtotime($day.' +6 days'))) : e(ucfirst(format_date_es($day))) ?></strong>
+      <strong><?= $span === 'week' ? e(date('d/m', strtotime($day)).' – '.date('d/m/Y', strtotime($day.' +6 days'))) : e(ucfirst(CoworkService::fmtDay($day))) ?></strong>
       <form method="get" class="d-flex gap-2"><input type="hidden" name="route" value="cowork-bookings"><input class="form-control form-control-sm" type="date" name="date" value="<?=e($day)?>"><select class="form-select form-select-sm" name="span"><option value="day">Día</option><option value="week" <?=$span==='week'?'selected':''?>>Semana</option></select><button class="btn btn-sm btn-outline-primary">Ir</button></form>
     </div>
 
@@ -44,7 +44,7 @@ ksort($byDate);
     <div class="card"><div class="card-body p-0"><div class="table-responsive"><table class="table table-sm align-middle mb-0">
       <thead><tr><th>Horario</th><th>Espacio</th><th>Cliente</th><th class="text-end">Horas</th><th class="text-end">Cobro</th><th>Estado</th><th></th></tr></thead><tbody>
       <?php foreach ($byDate as $date => $rows):?>
-        <?php if ($span === 'week'):?><tr class="table-light"><td colspan="7" class="fw-semibold"><?=e(ucfirst(format_date_es($date)))?></td></tr><?php endif;?>
+        <?php if ($span === 'week'):?><tr class="table-light"><td colspan="7" class="fw-semibold"><?=e(ucfirst(CoworkService::fmtDay($date)))?></td></tr><?php endif;?>
         <?php foreach ($rows as $b):?>
         <tr class="<?=$b['status']==='cancelled'?'text-body-secondary text-decoration-line-through':''?>">
           <td><?=e(date('H:i', strtotime((string)$b['starts_at'])))?>–<?=e(date(substr((string)$b['starts_at'],0,10)===substr((string)$b['ends_at'],0,10)?'H:i':'d/m H:i', strtotime((string)$b['ends_at'])))?><small class="d-block text-body-secondary"><?=e($b['booking_code'])?></small></td>
@@ -52,8 +52,9 @@ ksort($byDate);
           <td><a href="<?=url('cowork-client', ['id' => $b['client_id']])?>"><?=e($b['client_name'])?></a><small class="d-block text-body-secondary"><?=e($b['person_name'] ?? '')?></small></td>
           <td class="text-end"><?=cw_hours($b['hours'])?><?php if ((float)$b['credit_hours']>0):?><small class="d-block text-info"><?=cw_hours($b['credit_hours'])?> incluidas</small><?php endif;?></td>
           <td class="text-end"><?=cw_money($b['amount'], (string)$b['currency'])?><?php if ($b['invoice_number']):?><small class="d-block text-body-secondary"><?=e($b['invoice_number'])?></small><?php endif;?></td>
-          <td><?=cw_badge((string)$b['status'], CoworkService::BOOKING_STATUS)?></td>
+          <td><?=cw_badge((string)$b['status'], CoworkService::BOOKING_STATUS)?><?php $as = (string)($b['access_status'] ?? 'none'); if ($as === 'synced'):?> <a href="<?=url('cowork-booking-qr', ['id' => $b['id']])?>" target="_blank" title="Ver QR"><i class="bi bi-qr-code text-success"></i></a><?php elseif ($as === 'pending'):?> <i class="bi bi-hourglass-split text-info" title="QR en preparación"></i><?php elseif (in_array($as, ['error','warning'], true)):?> <i class="bi bi-exclamation-triangle text-warning" title="<?=e($b['access_error'] ?? 'QR no disponible')?>"></i><?php endif;?><?php if (($b['source'] ?? '') === 'portal'):?> <span class="badge text-bg-light border" title="Reservada desde Mi Espacio"><i class="bi bi-phone"></i></span><?php endif;?></td>
           <td class="text-end text-nowrap"><?php if ($canManage && $b['status'] !== 'cancelled'):?>
+            <?php if (in_array($as, ['error','warning','none'], true) && $b['status']==='confirmed' && strtotime((string)$b['ends_at']) > time()) echo cw_post_button('cowork-booking-qr-retry', ['booking_id' => $b['id']], '<i class="bi bi-qr-code"></i>', 'btn btn-sm btn-outline-primary');?>
             <?php if ($b['status']==='confirmed') echo cw_post_button('cowork-booking-status', ['booking_id' => $b['id'], 'status' => 'completed'], '<i class="bi bi-check2"></i>', 'btn btn-sm btn-outline-success').' '.cw_post_button('cowork-booking-status', ['booking_id' => $b['id'], 'status' => 'no_show'], '<i class="bi bi-person-x"></i>', 'btn btn-sm btn-outline-warning');?>
             <?php if (!$b['invoice_number']) echo cw_post_button('cowork-booking-cancel', ['booking_id' => $b['id']], '<i class="bi bi-x-lg"></i>', 'btn btn-sm btn-outline-danger', '¿Cancelar la reserva '.$b['booking_code'].'? Se devolverán las horas de sala usadas.');?>
           <?php endif;?></td>

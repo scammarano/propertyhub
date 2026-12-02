@@ -51,6 +51,9 @@ final class UniFiAccessOperationalService
         if(!is_array($best))throw new RuntimeException('No hay Property Edge Agent disponible para UniFi.');return $best;
     }
 
+    /** Encola un comando UniFi hacia el Agent preferido (uso del módulo Cowork). */
+    public function queueCommand(string $type,array $payload,?int $userId=null): array{$this->connectorId();return $this->queue($type,$payload,$userId);}
+
     private function queue(string $type,array $payload,?int $userId): array
     {
         $agent=$this->preferredAgent();return (new EdgeNodeService($this->pdo))->queueUniFiCommand((int)$agent['id'],$type,$payload,$userId);
@@ -268,6 +271,9 @@ final class UniFiAccessOperationalService
         if($type==='unifi.access.visitor.revoke'){
             $id=(int)($ctx['invitation_id']??0);
             if($id>0)$this->pdo->prepare("UPDATE bh_invitations SET external_sync_status=?,external_error=?,external_revoked_at=? WHERE id=? AND installation_id=?")->execute([$ok?'synced':'error',$ok?null:($error?:'Error UniFi'),$ok?date('Y-m-d H:i:s'):null,$id,$iid]);
+        }
+        if(!empty($ctx['cowork_booking_id'])||!empty($ctx['cowork_day_pass_id'])||!empty($ctx['cowork_identity_id'])){
+            try{$extra['cowork']=(new CoworkAccessService($this->pdo))->handleCommandCompletion($type,$ctx,$ok,$res,$error,(string)($command['command_uuid']??''));}catch(Throwable $e){ErrorReporter::report($e,['operation'=>'cowork_unifi_completion']);$extra['cowork_error']=$e->getMessage();}
         }
         return $extra;
     }

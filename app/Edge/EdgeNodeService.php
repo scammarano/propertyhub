@@ -65,7 +65,7 @@ final class EdgeNodeService
     }
 
     /** Comandos UniFi permitidos Node → Edge. */
-    public const UNIFI_COMMANDS=['unifi.access.inventory','unifi.access.unlock','unifi.access.visitor.provision','unifi.access.visitor.revoke','unifi.access.events.pull','unifi.protect.import'];
+    public const UNIFI_COMMANDS=['unifi.access.inventory','unifi.access.unlock','unifi.access.visitor.provision','unifi.access.visitor.revoke','unifi.access.member.sync','unifi.access.member.disable','unifi.access.events.pull','unifi.protect.import'];
     /** Comandos sin efecto físico: se pueden reencolar si el Edge cae a mitad de camino. */
     public const RETRYABLE_COMMANDS=['zkbio.read_preset','zkbio.inventory','zkbio.bio_read','unifi.access.inventory','unifi.access.events.pull','unifi.protect.import'];
 

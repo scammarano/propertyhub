@@ -1,3 +1,9 @@
+# Property Hub 0.14.70
+
+Mi Espacio (portal de miembros Cowork) y acceso UniFi automático: alta de miembros con horario y PIN, QR por reserva y pase del día. Ver `docs/COWORK_PORTAL_UNIFI_0.14.70.md`.
+
+---
+
 # Property Hub 0.14.69
 
 La edición Cowork del Property Node incluye clientes, contratos, reservas de oficinas y salas, horas de sala y facturación manual. Ver `docs/COWORK_MODULE_0.14.69.md`.
