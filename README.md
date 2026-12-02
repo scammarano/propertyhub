@@ -1,3 +1,9 @@
+# Property Hub 0.14.68
+
+El Property Node tiene dos ediciones, Residencial y Cowork, sobre el mismo núcleo de accesos e integraciones. La edición se elige en el Central al crear la instalación. Ver `docs/NODE_EDITIONS_0.14.68.md`.
+
+---
+
 # Property Hub 0.14.67
 
 El Central se actualiza desde GitHub con un token de solo lectura, sin FTP; los Node y Edge siguen recibiendo el Core desde el Central. Ver `docs/CENTRAL_GITHUB_UPDATES_0.14.67.md`.

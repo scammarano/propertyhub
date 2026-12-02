@@ -144,7 +144,7 @@ try {
         $result=(new DemoDataCleaner(Connection::pdo()))->clean();
         $removed=array_sum(array_filter($result,'is_int'));
         flash('success','Datos de demostración eliminados: '.$removed.' registros o elementos. APP_DEMO_MODE quedó desactivado.');
-        redirect(InstallationMode::isCentral()?'repository-dashboard':(InstallationMode::isEdge()?'edge-dashboard':'dashboard'));
+        redirect(InstallationMode::isCentral()?'repository-dashboard':(InstallationMode::isEdge()?'edge-dashboard':(NodeEdition::isCowork()?'cowork-home':'dashboard')));
     }
 
 
@@ -671,6 +671,7 @@ try {
             'environment_type'=>post_string('environment_type','production'),
             'technology'=>(array)($_POST['technology']??[]),
             'notes'=>post_string('notes'),
+            'node_edition'=>post_string('node_edition',NodeEdition::DEFAULT),
         ],is_int(current_user()['id']??null)?(int)current_user()['id']:null);
         $_SESSION['new_installation_plan']=$result;
         flash('success','Instalación preparada. Copie el token y complete la instalación del Property Node.');
@@ -690,6 +691,13 @@ try {
         $installationId=post_int('installation_id');
         (new RepositoryService())->setInstallationEnvironment($installationId,post_string('environment_type','production'));
         flash('success','Entorno de la instalación actualizado.');
+        redirect('repository-installation',['id'=>$installationId]);
+    }
+    if ($route === 'repository-installation-edition-save' && is_post()) {
+        require_permission('system.manage'); verify_csrf();
+        if (!InstallationMode::isCentral()) throw new RuntimeException('Esta acción pertenece al Property Hub Central.');
+        $installationId=post_int('installation_id');$edition=(new RepositoryService())->saveInstallationNodeEdition($installationId,post_string('node_edition'),is_int(current_user()['id']??null)?(int)current_user()['id']:null);
+        flash('success','Edición actualizada a '.NodeEdition::info($edition)['label'].'. El Node la aplicará en su próximo chequeo de actualizaciones.');
         redirect('repository-installation',['id'=>$installationId]);
     }
     if ($route === 'repository-installation-connectors-save' && is_post()) {
@@ -1377,6 +1385,7 @@ try {
         'updates' => ['admin/updates','system.manage','Actualizaciones'],
     ] : [
         'dashboard' => ['admin/dashboard','dashboard.view','Panel operativo'],
+        'cowork-home' => ['admin/cowork-home','dashboard.view','Panel Cowork'],
         'resident-app-settings' => ['admin/resident-app-settings','system.manage','Property App · Vista residente'],
         'building-profile' => ['admin/building-profile','properties.view','Perfil de la instalación'],
         'properties' => ['admin/properties','properties.view','Estructura física'],
@@ -1417,6 +1426,7 @@ try {
         if (InstallationMode::isNode()) {
             $node=new NodeRepository();$tech=new TechnologyRepository();
             if(in_array($route,['building-profile','site-topology','technology-inventory','connector-instances','integrations','lorawan','node-privacy'],true))$payload['technology']=$tech;
+            if($route==='cowork-home'){if(!NodeEdition::isCowork())redirect('dashboard');$payload['coworkOverview']=$node->coworkOverview();$payload['subtitle']=NodeEdition::info()['label'];}
             if($route==='dashboard'){$payload['metrics']=$node->dashboardMetrics();$payload['activity']=$node->recentActivity();$payload['technologySummary']=$tech->summary();}
             if($route==='building-profile')$payload['installationProfile']=$node->installationProfile();
             if($route==='properties'){$payload['pageData']=$node->properties(['search'=>query_string('search'),'type'=>query_string('type'),'status'=>query_string('status'),'page'=>query_int('page',1),'per_page'=>query_per_page()]);$payload['propertyOptions']=$node->propertyOptions();}
@@ -1453,8 +1463,8 @@ try {
         render($view,$payload,'admin');
         exit;
     }
-    if (InstallationMode::isEdge() && in_array($route,['dashboard','resident-app-settings','properties','structure-explorer','structure-context','area-context','structure-wizard','areas','vertical-transport','people','vehicles','access-profiles','visitors','reservations','bulletin','notifications','emergency','access','asset-bindings','cameras','intercom','internet','integrations','building-profile','site-topology','technology-inventory','connector-instances','lorawan','node-privacy'],true)) redirect('edge-dashboard');
-    if (InstallationMode::isCentral() && in_array($route,['dashboard','resident-app-settings','properties','structure-explorer','structure-context','area-context','structure-wizard','areas','vertical-transport','people','vehicles','access-profiles','visitors','reservations','bulletin','notifications','emergency','access','asset-bindings','cameras','intercom','internet','integrations','updates','building-profile','site-topology','technology-inventory','connector-instances','lorawan','node-privacy'],true)) redirect('repository-dashboard');
+    if (InstallationMode::isEdge() && in_array($route,['dashboard','cowork-home','resident-app-settings','properties','structure-explorer','structure-context','area-context','structure-wizard','areas','vertical-transport','people','vehicles','access-profiles','visitors','reservations','bulletin','notifications','emergency','access','asset-bindings','cameras','intercom','internet','integrations','building-profile','site-topology','technology-inventory','connector-instances','lorawan','node-privacy'],true)) redirect('edge-dashboard');
+    if (InstallationMode::isCentral() && in_array($route,['dashboard','cowork-home','resident-app-settings','properties','structure-explorer','structure-context','area-context','structure-wizard','areas','vertical-transport','people','vehicles','access-profiles','visitors','reservations','bulletin','notifications','emergency','access','asset-bindings','cameras','intercom','internet','integrations','updates','building-profile','site-topology','technology-inventory','connector-instances','lorawan','node-privacy'],true)) redirect('repository-dashboard');
 
     $repositoryViews = [
         'repository-dashboard' => ['repository/dashboard','Vista ejecutiva'],

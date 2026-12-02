@@ -1,6 +1,6 @@
 {
   "product": "2CAM Property Hub",
-  "version": "0.14.67",
+  "version": "0.14.68",
   "single_codebase": true,
   "modes": {
     "central_repository": {
@@ -19,7 +19,12 @@
       "repository_enabled": false,
       "offline_operation": false,
       "can_manage_edge_agents": true,
-      "edge_inventory_source_of_truth": "business_catalog"
+      "edge_inventory_source_of_truth": "business_catalog",
+      "editions": {
+        "residential": "Property Node · Residencial (edificios, conjuntos y urbanizaciones)",
+        "cowork": "Property Node · Cowork (oficinas y espacios de trabajo en alquiler)"
+      },
+      "default_edition": "residential"
     },
     "edge_agent": {
       "label": "Property Edge Agent",

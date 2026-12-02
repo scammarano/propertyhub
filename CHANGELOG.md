@@ -1,3 +1,14 @@
+# 0.14.68 — Node Editions (Residencial / Cowork)
+
+- Dos ediciones del Property Node sobre el mismo núcleo: **Residencial** (comportamiento actual) y **Cowork** (oficinas y espacios en alquiler).
+- La edición se elige en Property Hub Central al crear la instalación y puede cambiarse desde la ficha de la propiedad; viaja al Node en el manifiesto firmado (`node_edition`).
+- Edición Cowork: marca y colores propios, menú adaptado (sin ascensores, Property App de residentes, intercom ni LoRaWAN), nuevo **Panel Cowork** con oficinas, salas reservables, aperturas del día y actividad de accesos.
+- Migraciones `0049_node_editions.sql` (Node/Edge) y `0050_central_node_editions.sql` (solo Central). Ambas aditivas; sin la migración el Node sigue en Residencial.
+
+Ver `docs/NODE_EDITIONS_0.14.68.md`.
+
+---
+
 # 0.14.67 — Central GitHub Updates
 
 - Property Hub Central se actualiza desde su repositorio GitHub (rama o última Release) con un token fine-grained de solo lectura, cifrado en el Central.

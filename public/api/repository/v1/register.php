@@ -81,6 +81,10 @@ try {
         if(is_array($planRow)) {
             $tech=json_decode((string)($planRow['technology_json']??''),true);$desired=[];foreach((array)$tech as $code){$code=strtolower(trim((string)$code));if($code!=='')$desired[]=['code'=>$code,'enabled'=>true];}
             $metadata=['desired_connectors'=>$desired,'desired_connectors_updated_at'=>date(DATE_ATOM),'desired_connectors_source'=>'installation_plan'];
+            // Edición del Node elegida en el expediente (0.14.68). Tolerante a la migración 0050 pendiente.
+            $planEdition=NodeEdition::DEFAULT;
+            try{$editionLookup=$pdo->prepare('SELECT node_edition FROM bh_repo_installation_plans WHERE id=?');$editionLookup->execute([(int)$planRow['id']]);$value=(string)$editionLookup->fetchColumn();if(NodeEdition::isValid($value))$planEdition=$value;}catch(Throwable $e){}
+            $metadata['node_edition']=$planEdition;$metadata['node_edition_updated_at']=date(DATE_ATOM);
             $pdo->prepare("UPDATE bh_repo_installations SET installation_name=?,data_scope=?,environment_type=?,clone_source_code=?,metadata_json=? WHERE id=?")->execute([
                 (string)$planRow['installation_name'],
                 (string)$planRow['data_scope'],

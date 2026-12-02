@@ -1,6 +1,6 @@
 {
   "schema": "2cam-property-migration-checksums-v1",
-  "version": "0.14.67",
+  "version": "0.14.68",
   "migrations": {
     "0001_functional_foundation.sql": "a68ab2c716668690fb3809f1d1aec8e3b63f7200c1cbadf65ed1ea0147de3aee",
     "0002_deployment_foundation.sql": "e18b4fb94c485e1a973d874155205372da1c4287844707e5b6ba049de7c156e1",
@@ -49,6 +49,8 @@
     "0045_property_deployment_file_pre_node_edges.sql": "4046f98fa215b448ef896a8bb287c4a501423a11219aa60cae11c278804ee769",
     "0046_camera_access_contextual_controls.sql": "8fb18e6003c5911958bccf92b0e8171c5c954c7b670adf754c66326285b28e96",
     "0047_unifi_access_protect_connector.sql": "81c920811c180151eaf0e3680a1fc6e6bba380f5a2fc14f88c82d42171dac81b",
-    "0048_central_github_update_source.sql": "2f1d6693897fccbb7f1745ca7c604dfe791799503263d4d4225c76e58288025a"
+    "0048_central_github_update_source.sql": "2f1d6693897fccbb7f1745ca7c604dfe791799503263d4d4225c76e58288025a",
+    "0049_node_editions.sql": "40923e4a6a6078c2be139651ad9ee21e78b11a463c88f9a79099c66b696cedcd",
+    "0050_central_node_editions.sql": "236fd29b42368e43a3de6b1ad90529a348c075e6de2f4b7ec4b769ff57528b88"
   }
 }

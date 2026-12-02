@@ -53,6 +53,8 @@ final class SchemaManager
         $files[]=base_path('database/migrations/0046_camera_access_contextual_controls.sql');
         if(!InstallationMode::isCentral()) $files[]=base_path('database/migrations/0047_unifi_access_protect_connector.sql');
         if(InstallationMode::isCentral()) $files[]=base_path('database/migrations/0048_central_github_update_source.sql');
+        if(!InstallationMode::isCentral()) $files[]=base_path('database/migrations/0049_node_editions.sql');
+        if(InstallationMode::isCentral()) $files[]=base_path('database/migrations/0050_central_node_editions.sql');
         return $files;
     }
 

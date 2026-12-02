@@ -1,7 +1,7 @@
 {
   "product": "2CAM Property Hub",
-  "version": "0.14.67",
-  "stage": "Central GitHub Updates",
+  "version": "0.14.68",
+  "stage": "Node Editions",
   "ui_standard": "1.2.0",
   "api_version": "v1",
   "php_min": "8.1",
@@ -649,7 +649,10 @@
     "unifi-access-event-log",
     "unifi-protect-camera-import",
     "multi-vendor-access-open-router",
-    "central-github-updates"
+    "central-github-updates",
+    "node-editions",
+    "cowork-node-edition",
+    "central-node-edition-selection"
   ],
   "notes": "0.14.65 relaciona cámaras y accesos de forma many-to-many y permite abrir puertas asociadas directamente desde el visor en vivo, sin cerrar el video, respetando permisos, políticas, rutas de ejecución y auditoría.",
   "name": "PROPERTY_HUB_V0.14.65_CAMERA_ACCESS_CONTEXTUAL_CONTROLS"
