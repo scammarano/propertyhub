@@ -1,3 +1,9 @@
+# Property Hub 0.14.67
+
+El Central se actualiza desde GitHub con un token de solo lectura, sin FTP; los Node y Edge siguen recibiendo el Core desde el Central. Ver `docs/CENTRAL_GITHUB_UPDATES_0.14.67.md`.
+
+---
+
 # Property Hub 0.14.66
 
 Esta acumulativa convierte **UniFi Access / Protect** en conector operativo vía Property Edge: adopción de puertas, apertura remota, visitantes con QR de UniFi, bitácora de aperturas y cámaras Protect enlazadas con sus puertas. La apertura remota ahora se enruta por fabricante (ZKBio o UniFi) sin cambios para la Property App.
@@ -32,7 +38,7 @@ Esta acumulativa corrige la visibilidad persistente del backlog de componentes y
 
 # 2CAM Property Hub
 
-**Versión acumulativa actual: 0.14.66 — UniFi Access / Protect Connector.**
+**Versión acumulativa actual: 0.14.67 — Central GitHub Updates.**
 
 0.14.60 corrige el fallo de actualización `SQLSTATE[HY000] 2014 Cannot execute queries while other unbuffered queries are active` observado al ejecutar `0045` en Property Node/Edge. La migración histórica no se altera: se repara el ejecutor PDO y se agrega un bridge inmutable `0.14.56.1` sin migraciones para que los Nodes reparen primero su Update Engine y después continúen a 0.14.57.
 

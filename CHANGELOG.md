@@ -1,3 +1,14 @@
+# 0.14.67 — Central GitHub Updates
+
+- Property Hub Central se actualiza desde su repositorio GitHub (rama o última Release) con un token fine-grained de solo lectura, cifrado en el Central.
+- Descarga el commit exacto consultado, extracción filtrada (sin `.github/`, `.env*`, `storage/`, `resources/releases/`, enlaces simbólicos), punto de reversión interno y respaldo PRE_UPDATE con rollback automático.
+- Tras aplicar, continúa en Reparación y migraciones, donde el Central publica el Core para Nodes y Edge como siempre.
+- Nueva migración `0048_central_github_update_source.sql` (solo Central).
+
+Ver `docs/CENTRAL_GITHUB_UPDATES_0.14.67.md`.
+
+---
+
 # 0.14.66 — UniFi Access / Protect Connector
 
 - Conector UniFi pasa a beta operativo vía Property Edge (Access + Protect); token y API Key cifrados solo en el Edge.
