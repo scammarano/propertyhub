@@ -1376,6 +1376,7 @@ try {
     if (($user['role'] ?? '') === 'RESIDENT' && !str_starts_with($route, 'resident-') && !in_array($route,$residentUtilityRoutes,true)) redirect('resident-home');
 
     $month = preg_match('/^\d{4}-\d{2}$/', (string)($_GET['month'] ?? '')) ? (string)$_GET['month'] : date('Y-m');
+    if (CoworkRoutes::handles($route)) CoworkRoutes::handle($route);
     $adminViews = InstallationMode::isCentral() ? [
         'system-check' => ['admin/system-check','system.manage','Diagnóstico central'],
         'deployment-settings' => ['admin/deployment-settings','system.manage','Identidad del repositorio'],
@@ -1426,7 +1427,7 @@ try {
         if (InstallationMode::isNode()) {
             $node=new NodeRepository();$tech=new TechnologyRepository();
             if(in_array($route,['building-profile','site-topology','technology-inventory','connector-instances','integrations','lorawan','node-privacy'],true))$payload['technology']=$tech;
-            if($route==='cowork-home'){if(!NodeEdition::isCowork())redirect('dashboard');$payload['coworkOverview']=$node->coworkOverview();$payload['subtitle']=NodeEdition::info()['label'];}
+            if($route==='cowork-home'){if(!NodeEdition::isCowork())redirect('dashboard');$payload['coworkOverview']=$node->coworkOverview();try{$payload['coworkBusiness']=(new CoworkService(Connection::pdo()))->overview();}catch(Throwable $e){$payload['coworkBusiness']=null;}$payload['subtitle']=NodeEdition::info()['label'];}
             if($route==='dashboard'){$payload['metrics']=$node->dashboardMetrics();$payload['activity']=$node->recentActivity();$payload['technologySummary']=$tech->summary();}
             if($route==='building-profile')$payload['installationProfile']=$node->installationProfile();
             if($route==='properties'){$payload['pageData']=$node->properties(['search'=>query_string('search'),'type'=>query_string('type'),'status'=>query_string('status'),'page'=>query_int('page',1),'per_page'=>query_per_page()]);$payload['propertyOptions']=$node->propertyOptions();}

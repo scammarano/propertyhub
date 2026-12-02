@@ -121,8 +121,8 @@ function can(string $permission): bool
     $role = strtoupper((string) ($user['role'] ?? 'RESIDENT'));
     if ($role === 'SUPERADMIN') return true;
     $maps = [
-        'ADMIN' => ['resident.app','dashboard.view','properties.view','properties.manage','areas.view','areas.manage','people.view','people.manage','visitors.view','visitors.manage','reservations.view','reservations.create','reservations.manage','bulletin.view','bulletin.manage','notifications.view','notifications.manage','emergency.view','emergency.manage','access.view','access.operate','access.manage','cameras.view','intercom.view','internet.view','integrations.view','integrations.manage','system.manage'],
-        'SECURITY' => ['dashboard.view','areas.view','people.view','visitors.view','visitors.manage','reservations.view','bulletin.view','notifications.view','emergency.view','emergency.manage','access.view','access.operate','cameras.view','intercom.view'],
+        'ADMIN' => ['cowork.view','cowork.manage','cowork.billing','resident.app','dashboard.view','properties.view','properties.manage','areas.view','areas.manage','people.view','people.manage','visitors.view','visitors.manage','reservations.view','reservations.create','reservations.manage','bulletin.view','bulletin.manage','notifications.view','notifications.manage','emergency.view','emergency.manage','access.view','access.operate','access.manage','cameras.view','intercom.view','internet.view','integrations.view','integrations.manage','system.manage'],
+        'SECURITY' => ['cowork.view','dashboard.view','areas.view','people.view','visitors.view','visitors.manage','reservations.view','bulletin.view','notifications.view','emergency.view','emergency.manage','access.view','access.operate','cameras.view','intercom.view'],
         'RESIDENT' => ['resident.app','dashboard.view','properties.view','areas.view','visitors.view','visitors.manage.own','reservations.view','reservations.create','bulletin.view','notifications.view','emergency.view','emergency.manage','access.view','access.operate.allowed','cameras.view','intercom.view','internet.view'],
     ];
     return in_array($permission, $maps[$role] ?? [], true);

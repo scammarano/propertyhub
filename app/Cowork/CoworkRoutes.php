@@ -1,0 +1,259 @@
+<?php
+declare(strict_types=1);
+
+/** Rutas del módulo Cowork (solo Property Node en edición Cowork). */
+final class CoworkRoutes
+{
+    private const VIEWS = [
+        'cowork-clients' => ['cowork/clients', 'cowork.view', 'Clientes'],
+        'cowork-client' => ['cowork/client', 'cowork.view', 'Ficha del cliente'],
+        'cowork-plans' => ['cowork/plans', 'cowork.view', 'Tarifas'],
+        'cowork-contracts' => ['cowork/contracts', 'cowork.view', 'Contratos'],
+        'cowork-bookings' => ['cowork/bookings', 'cowork.view', 'Reservas de oficinas y salas'],
+        'cowork-billing' => ['cowork/billing', 'cowork.billing', 'Facturación'],
+        'cowork-invoice' => ['cowork/invoice', 'cowork.billing', 'Factura'],
+    ];
+
+    public static function handles(string $route): bool
+    {
+        return str_starts_with($route, 'cowork-') && $route !== 'cowork-home';
+    }
+
+    public static function handle(string $route): void
+    {
+        if (!self::handles($route)) return;
+        require_auth();
+        if (!InstallationMode::isNode()) redirect(InstallationMode::isCentral() ? 'repository-dashboard' : 'edge-dashboard');
+        if (!NodeEdition::isCowork()) {
+            flash('warning', 'El módulo Cowork está disponible en la edición Cowork del Property Node.');
+            redirect('dashboard');
+        }
+        $service = new CoworkService(Connection::pdo());
+        $userId = is_int(current_user()['id'] ?? null) ? (int) current_user()['id'] : null;
+        if (is_post()) {
+            verify_csrf();
+            try {
+                self::post($route, $service, $userId);
+            } catch (InvalidArgumentException | RuntimeException $e) {
+                flash('danger', $e->getMessage());
+                self::back('cowork-home');
+            }
+            http_response_code(404);
+            exit;
+        }
+        if (!isset(self::VIEWS[$route])) return;
+        [$view, $permission, $title] = self::VIEWS[$route];
+        require_permission($permission);
+        $payload = ['title' => $title, 'cowork' => $service, 'settings' => $service->settings()];
+        switch ($route) {
+            case 'cowork-clients':
+                $payload['clients'] = $service->clients(['search' => query_string('search'), 'status' => query_string('status'), 'type' => query_string('type')]);
+                break;
+            case 'cowork-client':
+                $client = $service->client(query_int('id'));
+                $payload['client'] = $client;
+                $payload['title'] = $client['display_name'];
+                $payload['members'] = $service->members((int) $client['id']);
+                $payload['contracts'] = $service->contracts(['client_id' => (int) $client['id']]);
+                $payload['roomHours'] = $service->roomHoursBalance((int) $client['id']);
+                $payload['grants'] = $service->creditGrants((int) $client['id']);
+                $payload['movements'] = $service->creditMovements((int) $client['id']);
+                $payload['bookings'] = $service->bookings(['client_id' => (int) $client['id'], 'from' => date('Y-m-d', strtotime('-60 days')), 'include_cancelled' => 1]);
+                $payload['invoices'] = can('cowork.billing') ? $service->invoices(['client_id' => (int) $client['id']]) : [];
+                $payload['personOptions'] = $service->personOptions();
+                break;
+            case 'cowork-plans':
+                $payload['plans'] = $service->plans();
+                $payload['editPlan'] = query_int('edit') > 0 ? $service->plan(query_int('edit')) : null;
+                break;
+            case 'cowork-contracts':
+                $payload['contracts'] = $service->contracts(['status' => query_string('status'), 'mode' => query_string('mode'), 'client_id' => query_int('client_id')]);
+                $payload['clientOptions'] = $service->clientOptions();
+                $payload['plans'] = $service->plans(true);
+                $payload['spaces'] = $service->spaces();
+                break;
+            case 'cowork-bookings':
+                $day = preg_match('/^\d{4}-\d{2}-\d{2}$/', query_string('date')) ? query_string('date') : date('Y-m-d');
+                $span = query_string('span') === 'week' ? 'week' : 'day';
+                $to = $span === 'week' ? date('Y-m-d', strtotime($day.' +6 days')) : $day;
+                $payload['day'] = $day;
+                $payload['span'] = $span;
+                $payload['bookings'] = $service->bookings(['from' => $day, 'to' => $to, 'include_cancelled' => query_int('cancelled') === 1 ? 1 : 0]);
+                $payload['spaces'] = $service->spaces();
+                $payload['clientOptions'] = $service->clientOptions();
+                $payload['contracts'] = array_values(array_filter($service->contracts(['status' => 'active']), static fn(array $k): bool => $k['rental_mode'] !== 'monthly'));
+                $payload['memberOptions'] = self::memberOptions($service);
+                $payload['quote'] = $_SESSION['cowork_quote'] ?? null;
+                unset($_SESSION['cowork_quote']);
+                break;
+            case 'cowork-billing':
+                $payload['period'] = preg_match('/^\d{4}-\d{2}$/', query_string('period')) ? query_string('period') : date('Y-m');
+                $payload['invoices'] = $service->invoices(['status' => query_string('status'), 'client_id' => query_int('client_id'), 'period' => query_string('period')]);
+                $payload['clientOptions'] = $service->clientOptions();
+                break;
+            case 'cowork-invoice':
+                $invoice = $service->invoice(query_int('id'));
+                $payload['invoice'] = $invoice;
+                $payload['title'] = 'Factura '.$invoice['invoice_number'];
+                break;
+        }
+        render($view, $payload, 'admin');
+        exit;
+    }
+
+    private static function memberOptions(CoworkService $service): array
+    {
+        $rows = Connection::pdo()->prepare("SELECT m.client_id,m.person_id,p.display_name FROM bh_cowork_client_members m JOIN bh_people p ON p.id=m.person_id JOIN bh_cowork_clients c ON c.id=m.client_id WHERE m.installation_id=? AND m.status='active' AND m.can_book_rooms=1 AND c.status='active' ORDER BY p.display_name");
+        $rows->execute([$service->installationId()]);
+        return $rows->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    private static function back(string $fallback, array $params = []): never
+    {
+        $referer = (string) ($_SERVER['HTTP_REFERER'] ?? '');
+        $host = (string) ($_SERVER['HTTP_HOST'] ?? '');
+        if ($referer !== '' && $host !== '' && parse_url($referer, PHP_URL_HOST).(parse_url($referer, PHP_URL_PORT) ? ':'.parse_url($referer, PHP_URL_PORT) : '') === $host) {
+            header('Location: '.$referer, true, 303);
+            exit;
+        }
+        redirect($fallback, $params);
+    }
+
+    private static function post(string $route, CoworkService $s, ?int $userId): void
+    {
+        $manage = static fn() => require_permission('cowork.manage');
+        $billing = static fn() => require_permission('cowork.billing');
+        switch ($route) {
+            case 'cowork-client-save':
+                $manage();
+                $id = post_int('id');
+                $clientId = $s->saveClient($_POST, $id > 0 ? $id : null, $userId);
+                flash('success', $id > 0 ? 'Cliente actualizado.' : 'Cliente creado.');
+                redirect('cowork-client', ['id' => $clientId]);
+            case 'cowork-member-add':
+                $manage();
+                $clientId = post_int('client_id');
+                $s->addMember($clientId, $_POST);
+                flash('success', 'Miembro agregado.');
+                redirect('cowork-client', ['id' => $clientId]);
+            case 'cowork-member-status':
+                $manage();
+                $clientId = $s->setMemberStatus(post_int('member_id'), post_string('status'));
+                flash('success', 'Miembro actualizado.');
+                redirect('cowork-client', ['id' => $clientId]);
+            case 'cowork-room-hours-adjust':
+                $manage();
+                $clientId = post_int('client_id');
+                $s->adjustRoomHours($clientId, (float) str_replace(',', '.', post_string('hours')), post_string('expires_on'), post_string('notes'), $userId);
+                flash('success', 'Horas de sala ajustadas.');
+                redirect('cowork-client', ['id' => $clientId]);
+            case 'cowork-plan-save':
+                $manage();
+                $id = post_int('id');
+                $s->savePlan($_POST + ['access_days' => $_POST['access_days'] ?? []], $id > 0 ? $id : null);
+                flash('success', $id > 0 ? 'Tarifa actualizada.' : 'Tarifa creada.');
+                redirect('cowork-plans');
+            case 'cowork-contract-create':
+                $manage();
+                $id = $s->createContract($_POST, $userId);
+                $c = $s->contract($id);
+                flash('success', 'Contrato '.$c['contract_number'].' creado.');
+                redirect('cowork-client', ['id' => (int) $c['client_id']]);
+            case 'cowork-contract-status':
+                $manage();
+                $s->setContractStatus(post_int('contract_id'), post_string('status'), $userId);
+                flash('success', 'Contrato actualizado.');
+                self::back('cowork-contracts');
+            case 'cowork-booking-quote':
+                require_permission('cowork.view');
+                $data = self::bookingInput();
+                $_SESSION['cowork_quote'] = ['input' => $data, 'result' => $s->quoteBooking($data)];
+                redirect('cowork-bookings', ['date' => substr($data['starts_at'], 0, 10)]);
+            case 'cowork-booking-create':
+                $manage();
+                $data = self::bookingInput();
+                $id = $s->createBooking($data, $userId);
+                $b = $s->booking($id);
+                flash('success', 'Reserva '.$b['booking_code'].' confirmada.');
+                redirect('cowork-bookings', ['date' => substr((string) $b['starts_at'], 0, 10)]);
+            case 'cowork-booking-cancel':
+                $manage();
+                $s->cancelBooking(post_int('booking_id'), $userId);
+                flash('success', 'Reserva cancelada; las horas de sala usadas se devolvieron.');
+                self::back('cowork-bookings');
+            case 'cowork-booking-status':
+                $manage();
+                $s->setBookingStatus(post_int('booking_id'), post_string('status'));
+                flash('success', 'Reserva actualizada.');
+                self::back('cowork-bookings');
+            case 'cowork-settings-save':
+                $billing();
+                $s->saveSettings($_POST);
+                flash('success', 'Configuración de facturación guardada.');
+                redirect('cowork-billing');
+            case 'cowork-invoices-generate':
+                $billing();
+                $period = post_string('period');
+                $created = $s->generateInvoices($period, $userId);
+                flash($created ? 'success' : 'info', $created ? count($created).' borrador(es) preparados para '.$period.'. Revíselos y emítalos.' : 'No hay nada pendiente por facturar en '.$period.'.');
+                redirect('cowork-billing', ['status' => 'draft']);
+            case 'cowork-invoice-manual':
+                $billing();
+                $id = $s->createManualInvoice(post_int('client_id'), $userId, post_string('notes'));
+                flash('success', 'Borrador creado. Agregue las líneas.');
+                redirect('cowork-invoice', ['id' => $id]);
+            case 'cowork-invoice-line-add':
+                $billing();
+                $id = post_int('invoice_id');
+                $s->addExtraLine($id, post_string('description'), (float) str_replace(',', '.', post_string('quantity', '1')), (float) str_replace(',', '.', post_string('unit_price')), post_string('line_type') === 'discount');
+                redirect('cowork-invoice', ['id' => $id]);
+            case 'cowork-invoice-line-remove':
+                $billing();
+                $id = $s->removeLine(post_int('line_id'));
+                redirect('cowork-invoice', ['id' => $id]);
+            case 'cowork-invoice-issue':
+                $billing();
+                $id = post_int('invoice_id');
+                $s->issueInvoice($id);
+                flash('success', 'Factura emitida.');
+                redirect('cowork-invoice', ['id' => $id]);
+            case 'cowork-invoice-void':
+                $billing();
+                $id = post_int('invoice_id');
+                $wasDraft = $s->invoice($id)['status'] === 'draft';
+                $s->voidInvoice($id);
+                flash('success', $wasDraft ? 'Borrador eliminado; lo facturado vuelve a quedar pendiente.' : 'Factura anulada; lo facturado vuelve a quedar pendiente.');
+                $wasDraft ? redirect('cowork-billing') : redirect('cowork-invoice', ['id' => $id]);
+            case 'cowork-payment-register':
+                $billing();
+                $id = post_int('invoice_id');
+                $s->registerPayment($id, $_POST, $userId);
+                flash('success', 'Pago registrado.');
+                redirect('cowork-invoice', ['id' => $id]);
+            case 'cowork-payment-void':
+                $billing();
+                $id = $s->voidPayment(post_int('payment_id'));
+                flash('success', 'Pago anulado.');
+                redirect('cowork-invoice', ['id' => $id]);
+        }
+    }
+
+    private static function bookingInput(): array
+    {
+        return [
+            'booking_kind' => post_string('booking_kind', 'room'),
+            'client_id' => post_int('client_id'),
+            'area_id' => post_int('area_id'),
+            'contract_id' => post_int('contract_id'),
+            'person_id' => post_int('person_id'),
+            'starts_at' => post_string('date').' '.post_string('start_time'),
+            'ends_at' => (post_string('end_date') !== '' ? post_string('end_date') : post_string('date')).' '.post_string('end_time'),
+            'use_credits' => post_string('use_credits', '1') === '1',
+            'notes' => post_string('notes'),
+            'date' => post_string('date'),
+            'end_date' => post_string('end_date'),
+            'start_time' => post_string('start_time'),
+            'end_time' => post_string('end_time'),
+        ];
+    }
+}
