@@ -51,6 +51,7 @@
 | Emergencias | Demo de sesión / esquema | Administración persistente pendiente. |
 | Control físico de accesos | Esquema / planificado | No abre puertas reales todavía. |
 | Cámaras | Esquema / planificado | No reproduce ONVIF/RTSP real todavía. |
+| UniFi Access / Protect | Beta vía Edge (0.14.66) | Puertas, apertura remota, QR de visitantes, bitácora y cámaras Protect. Validado contra simulador; falta validación en consola real. |
 | UniFi vouchers | Esquema / planificado | No crea vouchers reales todavía. |
 | LoRaWAN | Esquema preparado | No consume MQTT/API real todavía. |
 

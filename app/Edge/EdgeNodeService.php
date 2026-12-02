@@ -64,6 +64,26 @@ final class EdgeNodeService
         $this->assertNode();if(!LocalIntegrationProvisioning::nodeEnabled('zkteco',$this->pdo))throw new RuntimeException('ZKBio no está habilitado en Sistemas conectados de este Property Node.');$allowed=['zkbio.read_preset','zkbio.inventory','zkbio.remote_open','zkbio.create_person','zkbio.create_visitor','zkbio.create_vehicle','zkbio.bio_read','zkbio.bio_upload'];if(!in_array($commandType,$allowed,true))throw new InvalidArgumentException('Comando ZKBio no permitido.');$q=$this->pdo->prepare("SELECT * FROM bh_edge_agents WHERE id=? AND status<>'retired' LIMIT 1");$q->execute([$agentId]);$agent=$q->fetch();if(!is_array($agent))throw new InvalidArgumentException('Edge Agent no encontrado.');$uuid=self::uuid();$this->pdo->prepare("INSERT INTO bh_edge_commands (command_uuid,agent_id,command_type,payload_json,status,queued_by) VALUES (?,?,?,?, 'queued',?)")->execute([$uuid,$agentId,$commandType,json_encode($payload,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE),$userId]);return ['ok'=>true,'command_uuid'=>$uuid,'agent_code'=>(string)$agent['agent_code'],'command_type'=>$commandType,'preset'=>$payload['preset']??null,'status'=>'queued'];
     }
 
+    /** Comandos UniFi permitidos Node → Edge. */
+    public const UNIFI_COMMANDS=['unifi.access.inventory','unifi.access.unlock','unifi.access.visitor.provision','unifi.access.visitor.revoke','unifi.access.events.pull','unifi.protect.import'];
+    /** Comandos sin efecto físico: se pueden reencolar si el Edge cae a mitad de camino. */
+    public const RETRYABLE_COMMANDS=['zkbio.read_preset','zkbio.inventory','zkbio.bio_read','unifi.access.inventory','unifi.access.events.pull','unifi.protect.import'];
+
+    public function queueUniFiCommand(int $agentId,string $commandType,array $payload,?int $userId=null): array
+    {
+        $this->assertNode();if(!LocalIntegrationProvisioning::nodeEnabled('unifi',$this->pdo))throw new RuntimeException('UniFi no está habilitado en Sistemas conectados de este Property Node.');
+        if(!in_array($commandType,self::UNIFI_COMMANDS,true))throw new InvalidArgumentException('Comando UniFi no permitido.');
+        $q=$this->pdo->prepare("SELECT * FROM bh_edge_agents WHERE id=? AND status<>'retired' LIMIT 1");$q->execute([$agentId]);$agent=$q->fetch();if(!is_array($agent))throw new InvalidArgumentException('Edge Agent no encontrado.');
+        $uuid=self::uuid();$this->pdo->prepare("INSERT INTO bh_edge_commands (command_uuid,agent_id,command_type,payload_json,status,queued_by) VALUES (?,?,?,?, 'queued',?)")->execute([$uuid,$agentId,$commandType,json_encode($payload,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE),$userId]);
+        return ['ok'=>true,'command_uuid'=>$uuid,'agent_code'=>(string)$agent['agent_code'],'command_type'=>$commandType,'status'=>'queued'];
+    }
+
+    public function commandsByPrefix(string $prefix,int $limit=60): array
+    {
+        $this->assertNode();$limit=max(1,min(200,$limit));$prefix=preg_replace('/[^a-z0-9_.]/','',strtolower($prefix))??'';if($prefix==='')return [];
+        $q=$this->pdo->prepare("SELECT c.*,a.agent_code,a.agent_name FROM bh_edge_commands c JOIN bh_edge_agents a ON a.id=c.agent_id WHERE c.command_type LIKE ? ORDER BY c.id DESC LIMIT {$limit}");$q->execute([$prefix.'%']);return $q->fetchAll()?:[];
+    }
+
     public function zkbioCommands(int $limit=60): array
     {
         $this->assertNode();$limit=max(1,min(200,$limit));return $this->pdo->query("SELECT c.*,a.agent_code,a.agent_name FROM bh_edge_commands c JOIN bh_edge_agents a ON a.id=c.agent_id WHERE c.command_type LIKE 'zkbio.%' ORDER BY c.id DESC LIMIT {$limit}")->fetchAll()?:[];
@@ -74,9 +94,10 @@ final class EdgeNodeService
         $this->pdo->beginTransaction();try{
             // Si un Agent recibió un comando pero cayó antes de reportar resultado, el
             // comando vuelve a cola después de cinco minutos para no quedar bloqueado.
-            $this->pdo->prepare("UPDATE bh_edge_commands SET status='queued',claimed_at=NULL WHERE agent_id=? AND command_type IN ('zkbio.read_preset','zkbio.inventory','zkbio.bio_read') AND status='claimed' AND claimed_at<DATE_SUB(NOW(),INTERVAL 5 MINUTE)")->execute([(int)$agent['id']]);
-            $this->pdo->prepare("UPDATE bh_edge_commands SET status='failed',completed_at=NOW(),error_message='Timeout del Edge; no se reintenta automáticamente una operación mutante o física.' WHERE agent_id=? AND command_type LIKE 'zkbio.%' AND command_type NOT IN ('zkbio.read_preset','zkbio.inventory','zkbio.bio_read') AND status='claimed' AND claimed_at<DATE_SUB(NOW(),INTERVAL 2 MINUTE)")->execute([(int)$agent['id']]);
-            $q=$this->pdo->prepare("SELECT * FROM bh_edge_commands WHERE agent_id=? AND command_type LIKE 'zkbio.%' AND status='queued' ORDER BY id LIMIT 1 FOR UPDATE");$q->execute([(int)$agent['id']]);$row=$q->fetch();
+            $retry="'".implode("','",self::RETRYABLE_COMMANDS)."'";
+            $this->pdo->prepare("UPDATE bh_edge_commands SET status='queued',claimed_at=NULL WHERE agent_id=? AND command_type IN ({$retry}) AND status='claimed' AND claimed_at<DATE_SUB(NOW(),INTERVAL 5 MINUTE)")->execute([(int)$agent['id']]);
+            $this->pdo->prepare("UPDATE bh_edge_commands SET status='failed',completed_at=NOW(),error_message='Timeout del Edge; no se reintenta automáticamente una operación mutante o física.' WHERE agent_id=? AND (command_type LIKE 'zkbio.%' OR command_type LIKE 'unifi.%') AND command_type NOT IN ({$retry}) AND status='claimed' AND claimed_at<DATE_SUB(NOW(),INTERVAL 2 MINUTE)")->execute([(int)$agent['id']]);
+            $q=$this->pdo->prepare("SELECT * FROM bh_edge_commands WHERE agent_id=? AND (command_type LIKE 'zkbio.%' OR command_type LIKE 'unifi.%') AND status='queued' ORDER BY id LIMIT 1 FOR UPDATE");$q->execute([(int)$agent['id']]);$row=$q->fetch();
             if(!is_array($row)){$this->pdo->commit();return null;}
             $this->pdo->prepare("UPDATE bh_edge_commands SET status='claimed',claimed_at=NOW() WHERE id=? AND status='queued'")->execute([(int)$row['id']]);
             $this->pdo->commit();$payload=json_decode((string)($row['payload_json']??''),true);
@@ -91,7 +112,7 @@ final class EdgeNodeService
 
     public function completeCommand(array $agent,array $input): array
     {
-        $this->assertNode();$uuid=trim((string)($input['command_uuid']??''));if($uuid==='')throw new InvalidArgumentException('Falta command_uuid.');$q=$this->pdo->prepare("SELECT * FROM bh_edge_commands WHERE command_uuid=? AND agent_id=? LIMIT 1");$q->execute([$uuid,(int)$agent['id']]);$row=$q->fetch();if(!is_array($row))throw new RuntimeException('Comando Edge no reconocido.');$ok=!empty($input['ok']);$result=$input['result']??null;$error=trim((string)($input['error']??''));$this->pdo->prepare("UPDATE bh_edge_commands SET status=?,completed_at=NOW(),result_json=?,error_message=? WHERE id=?")->execute([$ok?'completed':'failed',$result===null?null:json_encode($result,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE),$error!==''?$error:null,(int)$row['id']]);$extra=[];try{$extra=(new ZkBioOperationalService($this->pdo))->handleCommandCompletion($row,$ok,$result,$error);}catch(Throwable $sideEffect){ErrorReporter::report($sideEffect,['operation'=>'zkbio_command_completion_side_effect','command_uuid'=>$uuid,'command_type'=>$row['command_type']]);$extra['side_effect_error']=$sideEffect->getMessage();}return ['ok'=>true,'command_uuid'=>$uuid,'status'=>$ok?'completed':'failed']+$extra;
+        $this->assertNode();$uuid=trim((string)($input['command_uuid']??''));if($uuid==='')throw new InvalidArgumentException('Falta command_uuid.');$q=$this->pdo->prepare("SELECT * FROM bh_edge_commands WHERE command_uuid=? AND agent_id=? LIMIT 1");$q->execute([$uuid,(int)$agent['id']]);$row=$q->fetch();if(!is_array($row))throw new RuntimeException('Comando Edge no reconocido.');$ok=!empty($input['ok']);$result=$input['result']??null;$error=trim((string)($input['error']??''));$this->pdo->prepare("UPDATE bh_edge_commands SET status=?,completed_at=NOW(),result_json=?,error_message=? WHERE id=?")->execute([$ok?'completed':'failed',$result===null?null:json_encode($result,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE),$error!==''?$error:null,(int)$row['id']]);$extra=[];try{$extra=str_starts_with((string)$row['command_type'],'unifi.')?(new UniFiAccessOperationalService($this->pdo))->handleCommandCompletion($row,$ok,$result,$error):(new ZkBioOperationalService($this->pdo))->handleCommandCompletion($row,$ok,$result,$error);}catch(Throwable $sideEffect){ErrorReporter::report($sideEffect,['operation'=>'edge_command_completion_side_effect','command_uuid'=>$uuid,'command_type'=>$row['command_type']]);$extra['side_effect_error']=$sideEffect->getMessage();}return ['ok'=>true,'command_uuid'=>$uuid,'status'=>$ok?'completed':'failed']+$extra;
     }
 
     private static function uuid(): string

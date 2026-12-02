@@ -3,7 +3,7 @@
   "component_type": "core",
   "component_code": "property-hub-core",
   "display_name": "2CAM Property Hub Core",
-  "version": "0.14.65",
+  "version": "0.14.66",
   "min_core_version": "0.14.60",
   "min_updater_version": "1.0.3",
   "target_roles": [
@@ -46,7 +46,8 @@
     "database/migrations/0040_vimarhub_local_bridge.sql",
     "database/migrations/0041_vimar_direct_edge_discovery.sql",
     "database/migrations/0045_property_deployment_file_pre_node_edges.sql",
-    "database/migrations/0046_camera_access_contextual_controls.sql"
+    "database/migrations/0046_camera_access_contextual_controls.sql",
+    "database/migrations/0047_unifi_access_protect_connector.sql"
   ],
   "health_files": [
     "VERSION.json",
@@ -240,7 +241,16 @@
     "resources/releases/property-hub-core-0.14.64.zip",
     "database/migrations/0046_camera_access_contextual_controls.sql",
     "docs/CAMERA_ACCESS_CONTEXTUAL_CONTROLS_0.14.65.md",
-    "resources/releases/property-hub-core-0.14.65.zip"
+    "resources/releases/property-hub-core-0.14.65.zip",
+    "app/Edge/UniFiAccessClient.php",
+    "app/Edge/UniFiProtectClient.php",
+    "app/Edge/UniFiEdgeService.php",
+    "app/Edge/UniFiAccessOperationalService.php",
+    "app/Edge/AccessOpenRouter.php",
+    "public/api/edge/v1/access-events.php",
+    "app/Views/admin/unifi-lab.php",
+    "app/Views/edge/unifi-lab.php",
+    "database/migrations/0047_unifi_access_protect_connector.sql"
   ],
   "delete_paths": [],
   "preserve": [
@@ -253,8 +263,8 @@
     "storage/updates/rollback",
     "storage/installed.lock"
   ],
-  "notes": "Asociación explícita many-to-many Cámara ↔ Puerta/Acceso. Los visores administrativo y residente muestran controles contextuales para abrir accesos asociados sin interrumpir el video, con permisos, políticas, ruta de ejecución, estado del comando y auditoría.",
-  "name": "PROPERTY_HUB_V0.14.65_CAMERA_ACCESS_CONTEXTUAL_CONTROLS",
+  "notes": "Conector UniFi Access / Protect operativo vía Property Edge: inventario y adopción de puertas, apertura remota enrutada por fabricante, visitantes con QR de UniFi Access, bitácora de aperturas hacia el Node e importación de cámaras Protect (incluidos lectores G3 Pro) con enlace automático cámara ↔ puerta. Corrige el visor Cámara ↔ Acceso de 0.14.65.",
+  "name": "PROPERTY_HUB_V0.14.66_UNIFI_ACCESS_PROTECT_CONNECTOR",
   "features": [
     "progressive-core-update-path",
     "bundled-core-bridge-publication",
@@ -285,6 +295,11 @@
     "permission-aware-camera-access-open",
     "camera-access-open-audit",
     "bidirectional-camera-access-association",
-    "camera-viewer-command-status"
+    "camera-viewer-command-status",
+    "unifi-access-connector",
+    "unifi-visitor-qr-credentials",
+    "unifi-access-event-log",
+    "unifi-protect-camera-import",
+    "multi-vendor-access-open-router"
   ]
 }

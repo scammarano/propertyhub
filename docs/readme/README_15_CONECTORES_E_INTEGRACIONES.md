@@ -55,6 +55,8 @@ SIP, UCM, GDS y GSC para intercom, llamadas, grupos y perifonía.
 
 UniFi Access, Protect y Network: puertas, cámaras, AP, clientes, portal cautivo y vouchers.
 
+Desde 0.14.66 Access y Protect son **beta operativos vía Property Edge**: inventario y adopción de puertas, apertura remota, visitantes con QR, bitácora de aperturas e importación de cámaras (incluidos los lectores G3 Pro). Network, portal cautivo y vouchers siguen planificados. Ver `docs/UNIFI_ACCESS_PROTECT_CONNECTOR_0.14.66.md`.
+
 ### Vimar
 
 Videoportero y automatización según modelo, ecosistema y disponibilidad real de API/SIP/relé.

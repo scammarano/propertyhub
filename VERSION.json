@@ -1,7 +1,7 @@
 {
   "product": "2CAM Property Hub",
-  "version": "0.14.65",
-  "stage": "Camera Access Contextual Controls",
+  "version": "0.14.66",
+  "stage": "UniFi Access / Protect Connector",
   "ui_standard": "1.2.0",
   "api_version": "v1",
   "php_min": "8.1",
@@ -643,7 +643,12 @@
     "permission-aware-camera-access-open",
     "camera-access-open-audit",
     "bidirectional-camera-access-association",
-    "camera-viewer-command-status"
+    "camera-viewer-command-status",
+    "unifi-access-connector",
+    "unifi-visitor-qr-credentials",
+    "unifi-access-event-log",
+    "unifi-protect-camera-import",
+    "multi-vendor-access-open-router"
   ],
   "notes": "0.14.65 relaciona cámaras y accesos de forma many-to-many y permite abrir puertas asociadas directamente desde el visor en vivo, sin cerrar el video, respetando permisos, políticas, rutas de ejecución y auditoría.",
   "name": "PROPERTY_HUB_V0.14.65_CAMERA_ACCESS_CONTEXTUAL_CONTROLS"

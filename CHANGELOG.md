@@ -1,3 +1,19 @@
+# 0.14.66 — UniFi Access / Protect Connector
+
+- Conector UniFi pasa a beta operativo vía Property Edge (Access + Protect); token y API Key cifrados solo en el Edge.
+- Inventario de puertas, hubs y lectores; adopción de puertas como accesos Property con ruta de ejecución UniFi.
+- Apertura remota UniFi; nuevo `AccessOpenRouter` elige ZKBio o UniFi por puerta en Property App, visor de cámaras y portal.
+- Invitaciones crean visitantes UniFi con horario y puertas (puerta de visitantes + unidad anfitriona) y QR descargable para el anfitrión; revocación.
+- Bitácora de aperturas UniFi → Node cada ~20 s, deduplicada y correlacionada con órdenes de Property Hub.
+- Importación de cámaras UniFi Protect (incluidos lectores G3 Pro) al video Edge con RTSPS y snapshots; enlace automático cámara ↔ puerta.
+- Cola de comandos Edge generalizada para `zkbio.*` y `unifi.*`.
+- Corrige `ResidentRepository::installationId()` ausente que rompía los controles Cámara ↔ Acceso de 0.14.65.
+- Nueva migración `0047_unifi_access_protect_connector.sql`; no se modifican migraciones históricas.
+
+Ver `docs/UNIFI_ACCESS_PROTECT_CONNECTOR_0.14.66.md`.
+
+---
+
 # 0.14.65 — Camera Access Contextual Controls
 
 - Relación explícita many-to-many Cámara ↔ Puerta/Acceso.

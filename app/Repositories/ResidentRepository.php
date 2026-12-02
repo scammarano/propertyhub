@@ -33,6 +33,8 @@ final class ResidentRepository
     }
 
     public function personId(): ?int { return $this->personId; }
+    /** Usado por los controles contextuales Cámara ↔ Acceso (0.14.65 lo invocaba sin existir). */
+    public function installationId(): int { return $this->installationId; }
     public function localUserId(): ?int { return $this->localUserId; }
 
     private function resolveInstallationId(): int
@@ -656,7 +658,7 @@ final class ResidentRepository
             ."FROM bh_camera_access_links l JOIN bh_access_points ap ON ap.id=l.access_point_id AND ap.installation_id=l.installation_id LEFT JOIN bh_areas a ON a.id=ap.area_id LEFT JOIN bh_properties p ON p.id=COALESCE(ap.property_id,a.property_id) WHERE l.installation_id=? AND l.camera_id=? AND l.viewer_enabled=1 AND ap.status<>'disabled' ORDER BY l.display_order,ap.display_order,ap.name";
         $q=$this->pdo->prepare($sql);$q->execute([$iid,$cameraId]);$rows=$q->fetchAll()?:[];
         $allowed=null;if($residentRestricted){$allowed=[];foreach($this->accessPoints() as $point)$allowed[(int)$point['id']]=$point;}
-        $out=[];foreach($rows as $row){$id=(int)$row['id'];if(is_array($allowed)&&!isset($allowed[$id]))continue;if(is_array($allowed))$row=array_replace($row,$allowed[$id]);$policy=(string)($row['remote_policy']??'disabled');$connector=strtolower((string)($row['execution_connector_code']??''));$supported=in_array($connector,['zkteco','zkteco_biosecurity'],true);$row['remote_ready']=!empty($row['remote_ready']);$row['operation_supported']=$supported;$row['immediate_open_allowed']=$row['remote_ready']&&$supported&&in_array($policy,['allowed','local_only'],true);$row['viewer_reason']=$row['immediate_open_allowed']?'':(!$row['remote_ready']?'Sin ruta de apertura operativa':(!$supported?'La ruta de apertura todavía no tiene ejecutor contextual compatible':($policy==='second_factor'?'Requiere segundo factor':($policy==='approval_required'?'Requiere aprobación':'Apertura remota deshabilitada'))));$out[]=$row;}
+        $out=[];foreach($rows as $row){$id=(int)$row['id'];if(is_array($allowed)&&!isset($allowed[$id]))continue;if(is_array($allowed))$row=array_replace($row,$allowed[$id]);$policy=(string)($row['remote_policy']??'disabled');$connector=strtolower((string)($row['execution_connector_code']??''));$supported=AccessOpenRouter::isSupported($connector);$row['remote_ready']=!empty($row['remote_ready']);$row['operation_supported']=$supported;$row['immediate_open_allowed']=$row['remote_ready']&&$supported&&in_array($policy,['allowed','local_only'],true);$row['viewer_reason']=$row['immediate_open_allowed']?'':(!$row['remote_ready']?'Sin ruta de apertura operativa':(!$supported?'La ruta de apertura todavía no tiene ejecutor contextual compatible':($policy==='second_factor'?'Requiere segundo factor':($policy==='approval_required'?'Requiere aprobación':'Apertura remota deshabilitada'))));$out[]=$row;}
         return $out;
     }
 
