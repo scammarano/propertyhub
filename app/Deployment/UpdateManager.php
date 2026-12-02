@@ -331,6 +331,61 @@ final class UpdateManager
         }
     }
 
+    /**
+     * Aplica al propio Central un árbol de código ya validado (p. ej. descargado de GitHub).
+     *
+     * Reutiliza el mismo punto de reversión interno, el respaldo PRE_UPDATE y la copia
+     * atómica de archivos que usan los Node/Edge. Las migraciones NO se ejecutan aquí: el
+     * proceso PHP actual todavía tiene cargadas las clases anteriores, así que el operador
+     * continúa en "Reparación y migraciones" (nueva petición, código nuevo), igual que tras
+     * una subida por FTP. Desde allí el Central publica el Core para los nodos.
+     *
+     * @param array{component_code:string,version:string,release_code:string,display_name?:string,package_hash_sha256?:string,source_ref?:string,source_sha?:string} $release
+     * @return array<string,mixed>
+     */
+    public function applyCentralSourcePayload(string $payloadRoot,array $release,?int $userId=null): array
+    {
+        @set_time_limit(0);@ignore_user_abort(true);
+        if(!InstallationMode::isCentral())throw new RuntimeException('Solo Property Hub Central se actualiza desde su repositorio de código.');
+        if(!class_exists('ZipArchive'))throw new RuntimeException('La extensión PHP ZIP es obligatoria para crear el punto de reversión.');
+        $packageMeta=$this->readPackageMetadata($payloadRoot);$this->validatePackageMetadata($packageMeta,$release);
+        $roles=array_map('strval',(array)($packageMeta['target_roles']??[]));
+        if(!in_array('central',$roles,true)&&!in_array(InstallationMode::CENTRAL,$roles,true))throw new RuntimeException('El paquete no declara al Central como destino (target_roles).');
+        $current=(string)config('app.version','0.0.0');
+        if(version_compare((string)$release['version'],$current,'<='))throw new RuntimeException('La versión '.$release['version'].' no es superior a la instalada ('.$current.').');
+        $jobUuid=self::uuid();$jobId=$this->createJob($jobUuid,$release+['component_type'=>'core','channel'=>'stable'],$current);
+        $rollbackDir=$this->root.'/storage/updates/rollback/'.$jobUuid;$this->ensureDir(dirname($rollbackDir));
+        $snapshot=null;$applyStarted=false;$preUpdateBackup=null;
+        try{
+            $this->updateJob($jobId,'validated',35,'Código de '.($release['source_ref']??'GitHub').' validado: contrato update-package, versión y destino Central.');
+            $this->updateJob($jobId,'backing_up',42,'Creando punto de reversión interno.');
+            $snapshot=$this->createRollbackSnapshot($rollbackDir,$payloadRoot,$packageMeta);
+            if(class_exists('BackupManager')){
+                try{$manager=new BackupManager($this->pdo,$this->root);if($manager->recoveryKeyExists())$preUpdateBackup=$manager->create('pre_update',$userId,['local_only'=>true]);}
+                catch(Throwable $backupError){throw new RuntimeException('No fue posible crear el respaldo PRE_UPDATE: '.$backupError->getMessage(),0,$backupError);}
+            }
+            $this->updateJob($jobId,'installing',60,'Aplicando archivos del Central.');
+            $applyStarted=true;$applied=$this->applyPayload($payloadRoot,$packageMeta);
+            foreach((array)($packageMeta['health_files']??['VERSION.json','public/index.php','app/bootstrap.php']) as $relative){
+                $relative=$this->safeRelative((string)$relative);if($relative!==''&&!str_starts_with(strtolower($relative),'resources/releases/')&&!is_file($this->root.'/'.$relative))throw new RuntimeException('Health check falló: falta '.$relative.'.');
+            }
+            $versionData=json_decode((string)@file_get_contents($this->root.'/VERSION.json'),true);
+            if(!is_array($versionData)||!hash_equals((string)$release['version'],(string)($versionData['version']??'')))throw new RuntimeException('Health check falló: VERSION.json no corresponde a '.$release['version'].'.');
+            $this->updateJob($jobId,'installed',100,'Archivos del Central actualizados a '.$release['version'].'. Falta ejecutar migraciones y publicar el Core en Reparación y migraciones.',[
+                'backup_path'=>is_array($preUpdateBackup)?(string)($preUpdateBackup['path']??''):(string)($snapshot['database']??''),
+                'details'=>json_encode(['applied_files'=>$applied,'source'=>array_intersect_key($release,array_flip(['source_ref','source_sha','release_code'])),'pre_update_backup'=>$preUpdateBackup,'pending'=>'migrations'],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE),
+            ]);
+            return ['job_id'=>$jobId,'job_uuid'=>$jobUuid,'from_version'=>$current,'to_version'=>(string)$release['version'],'applied_files'=>$applied,'pre_update_backup'=>$preUpdateBackup,'rollback_snapshot'=>$snapshot];
+        }catch(Throwable $e){
+            $rollbackMessage='';
+            if(is_array($snapshot)&&$applyStarted){try{$this->rollbackSnapshot($snapshot);$rollbackMessage=' Se restauraron automáticamente archivos y base de datos al estado previo.';}catch(Throwable $rollbackError){$rollbackMessage=' ATENCIÓN: el rollback automático también falló: '.$rollbackError->getMessage();$this->reportSafely($rollbackError,['operation'=>'central_source_rollback','job_uuid'=>$jobUuid]);}}
+            elseif(is_array($snapshot))$rollbackMessage=' La instalación no fue modificada; no se requirió rollback.';
+            try{$this->updateJob($jobId,'failed',100,$e->getMessage().$rollbackMessage);}catch(Throwable $ignore){}
+            $this->reportSafely($e,['operation'=>'central_source_update','job_uuid'=>$jobUuid,'rollback'=>$rollbackMessage]);
+            throw new RuntimeException('La actualización del Central no pudo completarse. '.$e->getMessage().$rollbackMessage,0,$e);
+        }
+    }
+
     /** @return list<array<string,mixed>> */
     public function jobs(int $limit=20): array
     {

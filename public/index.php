@@ -1218,6 +1218,23 @@ try {
         redirect('updates');
     }
 
+    if ($route === 'central-github-save' && is_post()) {
+        require_permission('system.manage');verify_csrf();if(!InstallationMode::isCentral())throw new RuntimeException('Disponible únicamente en Property Hub Central.');
+        try{(new CentralGitHubUpdater(Connection::pdo()))->save($_POST,is_int(current_user()['id']??null)?(int)current_user()['id']:null);flash('success','Fuente GitHub guardada. El token quedó cifrado en el Central.');}catch(Throwable $e){flash('danger','GitHub: '.$e->getMessage());}
+        redirect('updates');
+    }
+    if ($route === 'central-github-check' && is_post()) {
+        require_permission('system.manage');verify_csrf();if(!InstallationMode::isCentral())throw new RuntimeException('Disponible únicamente en Property Hub Central.');
+        try{$r=(new CentralGitHubUpdater(Connection::pdo()))->check();$_SESSION['central_github_check']=$r;flash($r['update_available']?'success':'info',$r['update_available']?'GitHub tiene la versión '.$r['remote_version'].' ('.$r['label'].'). Instalada: '.$r['installed_version'].'.':'El Central ya está al día con GitHub ('.$r['remote_version'].').');}
+        catch(Throwable $e){unset($_SESSION['central_github_check']);ErrorReporter::report($e,['operation'=>'central_github_check']);flash('danger','GitHub: '.$e->getMessage());}
+        redirect('updates');
+    }
+    if ($route === 'central-github-install' && is_post()) {
+        require_permission('system.manage');verify_csrf();if(!InstallationMode::isCentral())throw new RuntimeException('Disponible únicamente en Property Hub Central.');
+        try{$r=(new CentralGitHubUpdater(Connection::pdo()))->install(post_string('sha'),is_int(current_user()['id']??null)?(int)current_user()['id']:null);unset($_SESSION['central_github_check']);
+            flash('success','Central actualizado desde GitHub a '.(string)$r['to_version'].' ('.(int)$r['applied_files'].' archivos). Ejecute ahora las migraciones; al terminar, el Central publica el Core para los nodos.');redirect('system-repair');}
+        catch(Throwable $e){ErrorReporter::report($e,['operation'=>'central_github_install']);flash('danger',$e->getMessage());redirect('updates');}
+    }
     if ($route === 'apply-update' && is_post()) {
         require_permission('system.manage'); verify_csrf();
         if (InstallationMode::isCentral()) throw new RuntimeException('El Property Hub Central se actualiza únicamente con el paquete oficial del Central.');

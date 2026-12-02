@@ -26,6 +26,8 @@ require_once __DIR__.'/Deployment/UpdateBatchManager.php';
 require_once __DIR__.'/Deployment/ReleasePublisher.php';
 require_once __DIR__.'/Deployment/CoreDistributionArtifactBuilder.php';
 require_once __DIR__.'/Deployment/RepositorySynchronizer.php';
+require_once __DIR__.'/Deployment/GitHubSourceClient.php';
+require_once __DIR__.'/Deployment/CentralGitHubUpdater.php';
 require_once __DIR__.'/Deployment/EnvironmentEditor.php';
 require_once __DIR__.'/Deployment/NodeRegistrationService.php';
 require_once __DIR__.'/Backup/BackupCrypto.php';

@@ -67,6 +67,7 @@ final class InstallerService
         if ($mode === 'central_repository') { $migrations[]=$this->root.'/database/migrations/0042_component_registry_release_lifecycle.sql'; $migrations[]=$this->root.'/database/migrations/0043_installation_deployment_enrollment.sql'; $migrations[]=$this->root.'/database/migrations/0044_property_portfolio_token_history.sql'; $migrations[]=$this->root.'/database/migrations/0045_property_deployment_file_pre_node_edges.sql'; }
         $migrations[]=$this->root.'/database/migrations/0046_camera_access_contextual_controls.sql';
         if ($mode !== 'central_repository') $migrations[]=$this->root.'/database/migrations/0047_unifi_access_protect_connector.sql';
+        if ($mode === 'central_repository') $migrations[]=$this->root.'/database/migrations/0048_central_github_update_source.sql';
         $migrationResults = (new MigrationRunner($pdo))->run($migrations);
         $catalogSeeder = new CatalogSeeder($pdo, $this->root);
         $catalogSeeder->seedConnectorDefinitions();

@@ -3,7 +3,7 @@
   "component_type": "core",
   "component_code": "property-hub-core",
   "display_name": "2CAM Property Hub Core",
-  "version": "0.14.66",
+  "version": "0.14.67",
   "min_core_version": "0.14.60",
   "min_updater_version": "1.0.3",
   "target_roles": [
@@ -250,7 +250,9 @@
     "public/api/edge/v1/access-events.php",
     "app/Views/admin/unifi-lab.php",
     "app/Views/edge/unifi-lab.php",
-    "database/migrations/0047_unifi_access_protect_connector.sql"
+    "database/migrations/0047_unifi_access_protect_connector.sql",
+    "app/Deployment/GitHubSourceClient.php",
+    "app/Deployment/CentralGitHubUpdater.php"
   ],
   "delete_paths": [],
   "preserve": [
@@ -263,8 +265,8 @@
     "storage/updates/rollback",
     "storage/installed.lock"
   ],
-  "notes": "Conector UniFi Access / Protect operativo vía Property Edge: inventario y adopción de puertas, apertura remota enrutada por fabricante, visitantes con QR de UniFi Access, bitácora de aperturas hacia el Node e importación de cámaras Protect (incluidos lectores G3 Pro) con enlace automático cámara ↔ puerta. Corrige el visor Cámara ↔ Acceso de 0.14.65.",
-  "name": "PROPERTY_HUB_V0.14.66_UNIFI_ACCESS_PROTECT_CONNECTOR",
+  "notes": "Property Hub Central se actualiza desde su repositorio GitHub con un token de solo lectura (rama o última Release), con punto de reversión y respaldo PRE_UPDATE; luego publica el Core para Nodes y Edge como siempre. Incluye el conector UniFi Access / Protect de 0.14.66.",
+  "name": "PROPERTY_HUB_V0.14.67_CENTRAL_GITHUB_UPDATES",
   "features": [
     "progressive-core-update-path",
     "bundled-core-bridge-publication",
@@ -300,6 +302,12 @@
     "unifi-visitor-qr-credentials",
     "unifi-access-event-log",
     "unifi-protect-camera-import",
-    "multi-vendor-access-open-router"
-  ]
+    "multi-vendor-access-open-router",
+    "central-github-updates"
+  ],
+  "role_migrations": {
+    "central": [
+      "database/migrations/0048_central_github_update_source.sql"
+    ]
+  }
 }
