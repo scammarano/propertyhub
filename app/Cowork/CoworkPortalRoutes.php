@@ -35,7 +35,8 @@ final class CoworkPortalRoutes
         }
 
         $memberships = $portal->memberships($personId);
-        $base = ['memberships' => $memberships, 'settings' => $cowork->settings(), 'canBill' => (bool) array_filter($memberships, [CoworkPortalService::class, 'canSeeBilling'])];
+        $messaging = new CoworkMessagingService($pdo);
+        $base = ['memberships' => $memberships, 'settings' => $cowork->settings(), 'canBill' => (bool) array_filter($memberships, [CoworkPortalService::class, 'canSeeBilling']), 'unreadMessages' => $messaging->unreadCount($personId)];
         switch ($route) {
             case 'mi-espacio':
                 render('cowork-portal/home', $base + ['title' => 'Mi Espacio', 'home' => $portal->home($personId)], 'cowork-member');
@@ -67,6 +68,11 @@ final class CoworkPortalRoutes
                     $days[$d] = $cowork->availability($d, 'room', null, false);
                 }
                 render('cowork-portal/calendar', $base + ['title' => 'Calendario de salas', 'weekStart' => $start, 'days' => $days, 'personId' => $personId], 'cowork-member');
+                exit;
+            case 'mi-espacio-mensajes':
+                $inbox = $messaging->inbox($personId, 100);
+                $messaging->markRead($personId);
+                render('cowork-portal/messages', $base + ['title' => 'Mensajes', 'inbox' => $inbox, 'unreadMessages' => 0], 'cowork-member');
                 exit;
             case 'mi-espacio-facturas':
                 render('cowork-portal/invoices', $base + ['title' => 'Facturas', 'invoices' => $portal->invoices($personId)], 'cowork-member');

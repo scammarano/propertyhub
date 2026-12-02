@@ -434,6 +434,9 @@ final class CoworkAccessService
                 $stored = is_array($res['qr'] ?? null) ? $this->storeQr(($isPass ? 'pass-' : 'bk-').$uuid, (array) $res['qr']) : null;
                 $this->exec("UPDATE {$table} SET access_status=?,access_external_id=?,access_error=?,access_qr_path=COALESCE(?,access_qr_path),access_qr_mime=COALESCE(?,access_qr_mime),access_revoked_at=NULL WHERE id=?",
                     [$stored ? 'synced' : 'warning', $visitorId ?: null, $stored ? null : 'Visitante creado sin imagen QR.', $stored['path'] ?? null, $stored['mime'] ?? null, $id]);
+                if ($stored && !$isPass && class_exists('CoworkMessagingService')) {
+                    try { (new CoworkMessagingService($this->pdo))->emit('booking.access_ready', ['booking_id' => $id, 'dedupe' => 'booking.access_ready:'.$id, 'expires_at' => $row['ends_at']]); } catch (Throwable $e) { ErrorReporter::report($e, ['operation' => 'cowork_access_ready_message']); }
+                }
                 return ['status' => $stored ? 'synced' : 'warning'];
             }
             if ($type === 'unifi.access.visitor.revoke') {

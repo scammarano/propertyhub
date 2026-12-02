@@ -1,3 +1,27 @@
+# 0.14.71 — Mensajería y estadísticas del Cowork
+
+- **Estructura de mensajería**:
+  - Cada evento (reserva confirmada o cancelada, QR listo, recordatorio, *su tiempo está por terminar*, *se acabó su tiempo*, pocas horas de sala, factura emitida o vencida, pago, contrato por vencer, resumen diario y anuncio a la comunidad) genera mensajes desde **plantillas editables**.
+  - Cada plantilla es por **audiencia** (miembro, cliente, staff, comunidad) y por **canal** (Mi Espacio/panel, correo, WhatsApp).
+- **Bandejas in-app**: la del miembro en Mi Espacio (con indicador de no leídos) y la del personal en el panel.
+- **Contactos de staff** (recepción, administración…): avisos por evento y permiso para usar el chatbot.
+- **Anuncios a la comunidad**.
+- **Mensajes entrantes** identificados por teléfono (miembro, staff o desconocido), listos para el chatbot.
+- **Programador** (`tools/cowork-scheduler.php`): recordatorios sin duplicados, avisos de fin, cierre automático de reservas, tareas diarias y envío de la cola. El correo se envía si hay SMTP; WhatsApp queda preparado (`CoworkWhatsAppGateway`) para conectar el proveedor.
+- **Estadísticas**:
+  - ocupación por sala y horas pico (día × hora);
+  - oficinas alquiladas e ingreso mensual recurrente;
+  - por cobrar y vencido;
+  - facturado contra cobrado a 12 meses, con tabla;
+  - horas de sala acreditadas contra usadas;
+  - clientes con más uso;
+  - origen de las reservas (staff, Mi Espacio, chatbot).
+- Migración `0053_cowork_messaging.sql`.
+
+Ver `docs/COWORK_MESSAGING_STATS_0.14.71.md`.
+
+---
+
 # 0.14.70 — Mi Espacio y acceso UniFi del Cowork
 
 - **Mi Espacio**: portal móvil para los miembros de los clientes Cowork (nueva cuenta `cowork_member`, distinta de residente). Inicio con QR del día y PIN, buscador de salas libres por fecha/duración/personas, cálculo y confirmación de la reserva con horas incluidas, mis reservas con su QR y cancelación, calendario semanal de salas y facturas para titulares, administradores y facturación.

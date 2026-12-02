@@ -3,7 +3,7 @@
   "component_type": "core",
   "component_code": "property-hub-core",
   "display_name": "2CAM Property Hub Core",
-  "version": "0.14.70",
+  "version": "0.14.71",
   "min_core_version": "0.14.60",
   "min_updater_version": "1.0.3",
   "target_roles": [
@@ -50,7 +50,8 @@
     "database/migrations/0047_unifi_access_protect_connector.sql",
     "database/migrations/0049_node_editions.sql",
     "database/migrations/0051_cowork_module.sql",
-    "database/migrations/0052_cowork_portal_unifi_access.sql"
+    "database/migrations/0052_cowork_portal_unifi_access.sql",
+    "database/migrations/0053_cowork_messaging.sql"
   ],
   "health_files": [
     "VERSION.json",
@@ -268,7 +269,12 @@
     "app/Cowork/CoworkPortalRoutes.php",
     "app/Views/layouts/cowork-member.php",
     "tools/cowork-scheduler.php",
-    "database/migrations/0052_cowork_portal_unifi_access.sql"
+    "database/migrations/0052_cowork_portal_unifi_access.sql",
+    "app/Cowork/CoworkMessagingService.php",
+    "app/Cowork/CoworkStatsService.php",
+    "app/Views/cowork/messages.php",
+    "app/Views/cowork/stats.php",
+    "database/migrations/0053_cowork_messaging.sql"
   ],
   "delete_paths": [],
   "preserve": [
@@ -281,8 +287,8 @@
     "storage/updates/rollback",
     "storage/installed.lock"
   ],
-  "notes": "Mi Espacio (portal de miembros Cowork) con reservas propias, QR y PIN; alta automática de miembros en UniFi Access con el horario del contrato; QR por reserva y pase del día; calendario de espacios.",
-  "name": "PROPERTY_HUB_V0.14.70_COWORK_PORTAL_UNIFI",
+  "notes": "Mensajería del Cowork (eventos, plantillas por audiencia y canal, bandejas in-app, recordatorios de reserva, fin de tiempo, facturas, anuncios a la comunidad, staff y mensajes entrantes listos para el chatbot) y estadísticas de ocupación, horas pico e ingresos.",
+  "name": "PROPERTY_HUB_V0.14.71_COWORK_MESSAGING_STATS",
   "features": [
     "progressive-core-update-path",
     "bundled-core-bridge-publication",
@@ -332,7 +338,13 @@
     "cowork-unifi-member-access",
     "cowork-booking-qr",
     "cowork-day-pass",
-    "cowork-calendar"
+    "cowork-calendar",
+    "cowork-messaging-structure",
+    "cowork-booking-reminders",
+    "cowork-staff-contacts",
+    "cowork-community-announcements",
+    "cowork-inbound-identification",
+    "cowork-statistics"
   ],
   "role_migrations": {
     "central": [

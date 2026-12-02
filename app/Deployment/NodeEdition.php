@@ -198,6 +198,8 @@ final class NodeEdition
                     ['code' => 'cowork.contracts', 'route' => 'cowork-contracts', 'icon' => 'bi bi-file-earmark-text', 'label' => 'Contratos', 'permission' => 'cowork.view'],
                     ['code' => 'cowork.billing', 'route' => 'cowork-billing', 'icon' => 'bi bi-receipt', 'label' => 'Facturación', 'permission' => 'cowork.billing'],
                     ['code' => 'cowork.plans', 'route' => 'cowork-plans', 'icon' => 'bi bi-tags', 'label' => 'Tarifas', 'permission' => 'cowork.view'],
+                    ['code' => 'cowork.messages', 'route' => 'cowork-messages', 'icon' => 'bi bi-chat-dots', 'label' => 'Mensajería', 'permission' => 'cowork.manage'],
+                    ['code' => 'cowork.stats', 'route' => 'cowork-stats', 'icon' => 'bi bi-graph-up', 'label' => 'Estadísticas', 'permission' => 'cowork.view'],
                     ['code' => 'cowork.access', 'route' => 'cowork-access', 'icon' => 'bi bi-shield-lock', 'label' => 'Acceso y Mi Espacio', 'permission' => 'cowork.manage'],
                 ],
             ]],
