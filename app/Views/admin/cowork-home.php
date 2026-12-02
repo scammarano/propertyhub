@@ -7,6 +7,17 @@ $hours = static fn(array $a): string => (!empty($a['opening_time']) && !empty($a
 ?>
 <div class="alert alert-primary d-flex gap-3 align-items-start"><i class="bi bi-briefcase fs-4"></i><div><strong>Property Node · edición Cowork.</strong><div>Mismo núcleo de accesos e integraciones de Property Hub, con la apariencia y los módulos de un espacio de trabajo en alquiler. Las oficinas son áreas de tipo <em>Oficina</em> y las salas son áreas reservables.</div></div></div>
 
+<?php $biz = $coworkBusiness ?? null; if (is_array($biz)): $bc = (string)$biz['currency'];?>
+<div class="row g-3 mb-3"><?php foreach([
+ ['Clientes activos',$biz['clients_active'],'bi bi-person-vcard','primary','cowork-clients',[]],
+ ['Oficinas alquiladas',$biz['offices_occupied'].' / '.$biz['offices_total'],'bi bi-door-closed','info','cowork-contracts',['status'=>'active']],
+ ['Ingreso mensual recurrente',CoworkService::fmtMoney($biz['mrr'],$bc),'bi bi-graph-up-arrow','success','cowork-contracts',['mode'=>'monthly','status'=>'active']],
+ ['Reservas hoy',$biz['bookings_today'],'bi bi-calendar-check','secondary','cowork-bookings',[]],
+ ['Por cobrar',CoworkService::fmtMoney($biz['receivable'],$bc),'bi bi-hourglass','warning','cowork-billing',['status'=>'open']],
+ ['Vencido',CoworkService::fmtMoney($biz['overdue'],$bc),'bi bi-exclamation-triangle','danger','cowork-billing',['status'=>'open']],
+] as $card):?><div class="col-6 col-xl-2"><a class="text-decoration-none" href="<?=url($card[4],$card[5])?>"><div class="metric-card h-100"><div class="metric-icon text-bg-<?=e($card[3])?>"><i class="<?=e($card[2])?>"></i></div><div><span><?=e($card[0])?></span><strong><?=e($card[1])?></strong></div></div></a></div><?php endforeach;?></div>
+<?php if ($biz['drafts'] > 0):?><div class="alert alert-warning d-flex justify-content-between align-items-center"><span><i class="bi bi-pencil-square me-2"></i>Hay <?=e($biz['drafts'])?> factura(s) en borrador pendientes de emitir.</span><a class="btn btn-sm btn-warning" href="<?=url('cowork-billing',['status'=>'draft'])?>">Revisar</a></div><?php endif;?>
+<?php endif;?>
 <div class="row g-3 mb-4"><?php foreach([
  ['Oficinas',$m['offices'],'bi bi-door-closed','primary','areas'],
  ['Salas reservables',$m['rooms'],'bi bi-easel','info','areas'],
@@ -38,10 +49,9 @@ $hours = static fn(array $a): string => (!empty($a['opening_time']) && !empty($a
     <?php foreach ($overview['recent_events'] as $ev): $r=(string)$ev['result'];?><tr><td><?=e(date('d/m H:i', strtotime((string)$ev['event_time'])))?></td><td><?=e($ev['access_name'] ?: '—')?></td><td><?=e(trim((string)$ev['person_name']) ?: '—')?></td><td><span class="badge text-bg-<?=e($resultBadge[$r] ?? 'secondary')?>"><?=e($resultLabel[$r] ?? $r)?></span></td><td><small><?=e($ev['source_system'])?></small></td></tr><?php endforeach;?>
     </tbody></table></div><?php endif;?>
   </div></div></div>
-  <div class="col-xl-5"><div class="card h-100"><div class="card-header"><strong><i class="bi bi-signpost-split me-2"></i>Módulos de la edición Cowork</strong></div><div class="card-body"><div class="architecture-list">
-    <span><i class="bi bi-check-circle text-success"></i><b>Accesos, QR de visitantes y cámaras</b><small>UniFi Access / Protect, ZKTeco y Vimar sobre el mismo núcleo</small></span>
-    <span><i class="bi bi-hourglass-split text-warning"></i><b>Clientes, contratos y tarifas</b><small>Empresas o personas, modos de alquiler múltiples — próxima versión</small></span>
-    <span><i class="bi bi-hourglass-split text-warning"></i><b>Horas de sala incluidas</b><small>El alquiler de oficina acumula horas de uso de salas — próxima versión</small></span>
-    <span><i class="bi bi-hourglass-split text-warning"></i><b>Facturación</b><small>Registro manual de cobros; luego botón de pago — próxima versión</small></span>
-  </div></div></div></div>
+  <div class="col-xl-5"><div class="card h-100"><div class="card-header d-flex justify-content-between align-items-center"><strong><i class="bi bi-calendar-week me-2"></i>Próximas reservas</strong><a class="btn btn-sm btn-outline-primary" href="<?=url('cowork-bookings')?>">Reservar</a></div><div class="card-body p-0">
+    <?php $upcoming = is_array($biz ?? null) ? $biz['upcoming'] : []; if (!$upcoming):?><p class="text-body-secondary p-3 mb-0">No hay reservas próximas.</p><?php else:?>
+    <ul class="list-group list-group-flush"><?php foreach ($upcoming as $u):?><li class="list-group-item d-flex justify-content-between"><div><i class="bi <?=$u['booking_kind']==='office'?'bi-door-closed':'bi-easel'?> me-1"></i><strong><?=e($u['area_name'])?></strong><small class="d-block text-body-secondary"><?=e($u['client_name'])?></small></div><div class="text-end small"><?=e(date('d/m H:i', strtotime((string)$u['starts_at'])))?>–<?=e(date('H:i', strtotime((string)$u['ends_at'])))?><?php if ((float)$u['credit_hours']>0):?><span class="d-block text-info"><?=e(CoworkService::fmtHours($u['credit_hours']))?> incluidas</span><?php endif;?></div></li><?php endforeach;?></ul>
+    <?php endif;?>
+  </div></div></div>
 </div>

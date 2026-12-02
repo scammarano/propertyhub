@@ -1,3 +1,9 @@
+# Property Hub 0.14.69
+
+La edición Cowork del Property Node incluye clientes, contratos, reservas de oficinas y salas, horas de sala y facturación manual. Ver `docs/COWORK_MODULE_0.14.69.md`.
+
+---
+
 # Property Hub 0.14.68
 
 El Property Node tiene dos ediciones, Residencial y Cowork, sobre el mismo núcleo de accesos e integraciones. La edición se elige en el Central al crear la instalación. Ver `docs/NODE_EDITIONS_0.14.68.md`.

@@ -5,7 +5,7 @@ $user = current_user() ?? [];
 $currentRoute = route_name();
 $navigation = InstallationMode::isNode() ? NodeEdition::filterNavigation(config('navigation', [])) : config('navigation', []);
 $menu = sidebar_menu_for_user($navigation);
-$activeCode = sidebar_active_code($navigation, $currentRoute);
+$activeCode = sidebar_active_code($navigation, ['cowork-client'=>'cowork-clients','cowork-invoice'=>'cowork-billing'][$currentRoute] ?? $currentRoute);
 $isCentral = InstallationMode::isCentral();
 $context = $isCentral ? ['installation_name'=>(string)config('app.instance_name'),'property_name'=>'Administración central'] : DemoRepository::currentContext();
 $flashes = pull_flashes();

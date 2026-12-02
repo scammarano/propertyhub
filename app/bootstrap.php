@@ -59,6 +59,8 @@ require_once __DIR__.'/Repositories/RepositoryService.php';
 require_once __DIR__.'/Repositories/CentralCleanupService.php';
 require_once __DIR__.'/Repositories/TechnologyRepository.php';
 require_once __DIR__.'/Repositories/NodeRepository.php';
+require_once __DIR__.'/Cowork/CoworkService.php';
+require_once __DIR__.'/Cowork/CoworkRoutes.php';
 require_once __DIR__.'/Repositories/ResidentRepository.php';
 require_once __DIR__.'/Mail/SmtpMailer.php';
 require_once __DIR__.'/Resident/ResidentSecurityService.php';

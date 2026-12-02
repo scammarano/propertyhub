@@ -1,3 +1,17 @@
+# 0.14.69 — Cowork Module
+
+- **Clientes** de tipo empresa o persona (no son residentes), con miembros, roles y permiso para reservar salas.
+- **Tarifas y contratos** en varios modos: mensual, por día o por hora; oficina privada, puesto fijo, puesto flexible u oficina virtual. Una oficina no admite dos contratos mensuales solapados.
+- **Horas de sala**: incluidas en la mensualidad (vencen a fin de mes) o ganadas por cada hora de oficina alquilada (proporción y vencimiento configurables). Las reservas consumen primero las que vencen antes; el excedente se cobra a la tarifa de la sala. Al cancelar se devuelven.
+- **Reservas** de oficinas y salas con cálculo previo, validación de horario, choques y membresía; ocupación diaria de salas.
+- **Facturación manual**: borradores por mes (mensualidades prorrateadas y reservas pendientes), líneas extra y descuentos, emisión, anulación, impuesto configurable, pagos registrados a mano (transferencia, pago móvil, Zelle, efectivo…), impresión/PDF.
+- Panel Cowork con clientes, ocupación, ingreso mensual recurrente, reservas del día, cuentas por cobrar y vencidas.
+- Migración `0051_cowork_module.sql` (Node/Edge), aditiva.
+
+Ver `docs/COWORK_MODULE_0.14.69.md`.
+
+---
+
 # 0.14.68 — Node Editions (Residencial / Cowork)
 
 - Dos ediciones del Property Node sobre el mismo núcleo: **Residencial** (comportamiento actual) y **Cowork** (oficinas y espacios en alquiler).

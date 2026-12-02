@@ -3,7 +3,7 @@
   "component_type": "core",
   "component_code": "property-hub-core",
   "display_name": "2CAM Property Hub Core",
-  "version": "0.14.68",
+  "version": "0.14.69",
   "min_core_version": "0.14.60",
   "min_updater_version": "1.0.3",
   "target_roles": [
@@ -48,7 +48,8 @@
     "database/migrations/0045_property_deployment_file_pre_node_edges.sql",
     "database/migrations/0046_camera_access_contextual_controls.sql",
     "database/migrations/0047_unifi_access_protect_connector.sql",
-    "database/migrations/0049_node_editions.sql"
+    "database/migrations/0049_node_editions.sql",
+    "database/migrations/0051_cowork_module.sql"
   ],
   "health_files": [
     "VERSION.json",
@@ -256,7 +257,11 @@
     "app/Deployment/CentralGitHubUpdater.php",
     "app/Deployment/NodeEdition.php",
     "app/Views/admin/cowork-home.php",
-    "database/migrations/0049_node_editions.sql"
+    "database/migrations/0049_node_editions.sql",
+    "app/Cowork/CoworkService.php",
+    "app/Cowork/CoworkRoutes.php",
+    "app/Views/cowork/bookings.php",
+    "database/migrations/0051_cowork_module.sql"
   ],
   "delete_paths": [],
   "preserve": [
@@ -269,8 +274,8 @@
     "storage/updates/rollback",
     "storage/installed.lock"
   ],
-  "notes": "Ediciones del Property Node: Residencial y Cowork sobre el mismo núcleo. La edición se elige en Property Hub Central al crear la instalación, viaja en el manifiesto firmado y cambia apariencia, menú y módulos del Node. Incluye las actualizaciones del Central desde GitHub (0.14.67) y el conector UniFi (0.14.66).",
-  "name": "PROPERTY_HUB_V0.14.68_NODE_EDITIONS",
+  "notes": "Módulo Cowork para la edición Cowork del Property Node: clientes (empresa o persona) y sus miembros, tarifas y contratos mensuales, por día o por hora, reservas de oficinas y salas, horas de sala incluidas o ganadas por uso de oficina, y facturación manual con registro de pagos.",
+  "name": "PROPERTY_HUB_V0.14.69_COWORK_MODULE",
   "features": [
     "progressive-core-update-path",
     "bundled-core-bridge-publication",
@@ -310,7 +315,12 @@
     "central-github-updates",
     "node-editions",
     "cowork-node-edition",
-    "central-node-edition-selection"
+    "central-node-edition-selection",
+    "cowork-clients-members",
+    "cowork-plans-contracts",
+    "cowork-room-hour-credits",
+    "cowork-bookings",
+    "cowork-manual-billing"
   ],
   "role_migrations": {
     "central": [

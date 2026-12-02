@@ -192,6 +192,11 @@ final class NodeEdition
                 'icon' => 'bi bi-briefcase',
                 'items' => [
                     ['code' => 'cowork.home', 'route' => 'cowork-home', 'icon' => 'bi bi-briefcase-fill', 'label' => 'Panel Cowork', 'permission' => 'dashboard.view'],
+                    ['code' => 'cowork.bookings', 'route' => 'cowork-bookings', 'icon' => 'bi bi-calendar-week', 'label' => 'Reservas', 'permission' => 'cowork.view'],
+                    ['code' => 'cowork.clients', 'route' => 'cowork-clients', 'icon' => 'bi bi-person-vcard', 'label' => 'Clientes', 'permission' => 'cowork.view'],
+                    ['code' => 'cowork.contracts', 'route' => 'cowork-contracts', 'icon' => 'bi bi-file-earmark-text', 'label' => 'Contratos', 'permission' => 'cowork.view'],
+                    ['code' => 'cowork.billing', 'route' => 'cowork-billing', 'icon' => 'bi bi-receipt', 'label' => 'Facturación', 'permission' => 'cowork.billing'],
+                    ['code' => 'cowork.plans', 'route' => 'cowork-plans', 'icon' => 'bi bi-tags', 'label' => 'Tarifas', 'permission' => 'cowork.view'],
                 ],
             ]],
         ];
