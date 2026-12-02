@@ -12,6 +12,8 @@ final class CoworkRoutes
         'cowork-bookings' => ['cowork/bookings', 'cowork.view', 'Reservas de oficinas y salas'],
         'cowork-billing' => ['cowork/billing', 'cowork.billing', 'Facturación'],
         'cowork-invoice' => ['cowork/invoice', 'cowork.billing', 'Factura'],
+        'cowork-access' => ['cowork/access', 'cowork.manage', 'Acceso UniFi y Mi Espacio'],
+        'cowork-calendar' => ['cowork/calendar', 'cowork.view', 'Calendario'],
     ];
 
     public static function handles(string $route): bool
@@ -41,6 +43,15 @@ final class CoworkRoutes
             http_response_code(404);
             exit;
         }
+        if ($route === 'cowork-booking-qr') {
+            require_permission('cowork.view');
+            $file = (new CoworkAccessService(Connection::pdo()))->qrFile(query_string('kind') === 'pass' ? 'pass' : 'booking', query_int('id'));
+            if (!$file) { http_response_code(404); exit; }
+            header('Content-Type: '.$file['mime']);
+            header('Cache-Control: private, no-store');
+            readfile($file['path']);
+            exit;
+        }
         if (!isset(self::VIEWS[$route])) return;
         [$view, $permission, $title] = self::VIEWS[$route];
         require_permission($permission);
@@ -61,6 +72,33 @@ final class CoworkRoutes
                 $payload['bookings'] = $service->bookings(['client_id' => (int) $client['id'], 'from' => date('Y-m-d', strtotime('-60 days')), 'include_cancelled' => 1]);
                 $payload['invoices'] = can('cowork.billing') ? $service->invoices(['client_id' => (int) $client['id']]) : [];
                 $payload['personOptions'] = $service->personOptions();
+                $payload['accounts'] = (new CoworkPortalService(Connection::pdo(), $service))->accounts(array_column($payload['members'], 'person_id'));
+                $access = new CoworkAccessService(Connection::pdo());
+                $payload['accessEnabled'] = $access->enabled();
+                $payload['identities'] = $access->identitiesForClient((int) $client['id']);
+                $payload['inviteLink'] = $_SESSION['cowork_invite_link'] ?? null;
+                unset($_SESSION['cowork_invite_link']);
+                break;
+            case 'cowork-access':
+                $access = new CoworkAccessService(Connection::pdo());
+                $payload['accessEnabled'] = $access->enabled();
+                $payload['doors'] = $access->enabled() ? $access->doors() : [];
+                $payload['spaces'] = $service->spaces();
+                $payload['identities'] = Connection::pdo()->query('SELECT i.*,p.display_name,(SELECT GROUP_CONCAT(DISTINCT c.display_name SEPARATOR \', \') FROM bh_cowork_client_members m JOIN bh_cowork_clients c ON c.id=m.client_id WHERE m.person_id=i.person_id) clients FROM bh_cowork_access_identities i JOIN bh_people p ON p.id=i.person_id WHERE i.installation_id='.(int) $service->installationId().' ORDER BY i.sync_status,p.display_name')->fetchAll(PDO::FETCH_ASSOC);
+                break;
+            case 'cowork-calendar':
+                $calView = query_string('view') === 'month' ? 'month' : 'week';
+                $date = preg_match('/^\d{4}-\d{2}-\d{2}$/', query_string('date')) ? query_string('date') : date('Y-m-d');
+                if ($calView === 'month') {
+                    $from = date('Y-m-01', strtotime($date));
+                    $from = date('Y-m-d', strtotime($from.' -'.((int) date('N', strtotime($from)) - 1).' days'));
+                    $to = date('Y-m-d', strtotime(date('Y-m-t', strtotime($date)).' +'.(7 - (int) date('N', strtotime(date('Y-m-t', strtotime($date))))).' days'));
+                } else {
+                    $from = date('Y-m-d', strtotime($date.' -'.((int) date('N', strtotime($date)) - 1).' days'));
+                    $to = date('Y-m-d', strtotime($from.' +6 days'));
+                }
+                $payload += ['view' => $calView, 'date' => $date, 'from' => $from, 'to' => $to, 'areaId' => query_int('area_id'), 'spaces' => $service->spaces()];
+                $payload['bookings'] = $service->bookings(['from' => $from, 'to' => $to, 'area_id' => query_int('area_id') ?: null]);
                 break;
             case 'cowork-plans':
                 $payload['plans'] = $service->plans();
@@ -139,8 +177,39 @@ final class CoworkRoutes
             case 'cowork-member-status':
                 $manage();
                 $clientId = $s->setMemberStatus(post_int('member_id'), post_string('status'));
+                if (post_string('status') !== 'active') (new CoworkPortalService(Connection::pdo(), $s))->setAccountStatus(post_int('person_id'), false);
                 flash('success', 'Miembro actualizado.');
                 redirect('cowork-client', ['id' => $clientId]);
+            case 'cowork-member-invite':
+                $manage();
+                $r = (new CoworkPortalService(Connection::pdo(), $s))->inviteMember(post_int('person_id'), $userId);
+                $_SESSION['cowork_invite_link'] = $r + ['person_id' => post_int('person_id')];
+                flash('success', $r['emailed'] ? 'Invitación a Mi Espacio enviada a '.$r['email'].'.' : 'Enlace de activación creado para '.$r['name'].'. El correo saliente no está configurado: compártelo por WhatsApp.');
+                redirect('cowork-client', ['id' => post_int('client_id')]);
+            case 'cowork-member-account':
+                $manage();
+                (new CoworkPortalService(Connection::pdo(), $s))->setAccountStatus(post_int('person_id'), post_string('status') === 'active');
+                flash('success', post_string('status') === 'active' ? 'Cuenta Mi Espacio reactivada.' : 'Cuenta Mi Espacio bloqueada.');
+                self::back('cowork-clients');
+            case 'cowork-access-sync-person':
+                $manage();
+                $r = (new CoworkAccessService(Connection::pdo()))->syncPerson(post_int('person_id'), $userId, post_string('regenerate_pin') === '1');
+                flash($r['status'] === 'error' ? 'danger' : 'success', $r['message']);
+                self::back('cowork-access');
+            case 'cowork-access-sync-all':
+                $manage();
+                $sum = (new CoworkAccessService(Connection::pdo()))->syncAll($userId);
+                flash('success', 'Revisión de accesos: '.$sum['pending'].' en cola, '.$sum['none'].' sin contrato con acceso, '.$sum['error'].' con error.');
+                redirect('cowork-access');
+            case 'cowork-access-settings-save':
+                $manage();
+                $s->saveAccessSettings($_POST);
+                flash('success', 'Configuración de acceso y Mi Espacio guardada.');
+                redirect('cowork-access');
+            case 'cowork-booking-qr-retry':
+                $manage();
+                flash('info', (new CoworkAccessService(Connection::pdo()))->provisionBooking(post_int('booking_id'), $userId));
+                self::back('cowork-bookings');
             case 'cowork-room-hours-adjust':
                 $manage();
                 $clientId = post_int('client_id');

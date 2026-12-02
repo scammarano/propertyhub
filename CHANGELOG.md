@@ -1,3 +1,21 @@
+# 0.14.70 — Mi Espacio y acceso UniFi del Cowork
+
+- **Mi Espacio**: portal móvil para los miembros de los clientes Cowork (nueva cuenta `cowork_member`, distinta de residente). Inicio con QR del día y PIN, buscador de salas libres por fecha/duración/personas, cálculo y confirmación de la reserva con horas incluidas, mis reservas con su QR y cancelación, calendario semanal de salas y facturas para titulares, administradores y facturación.
+- **Invitación a Mi Espacio** desde la ficha del cliente: enlace de activación de 48 h por correo o, si no hay correo saliente, para compartir por WhatsApp.
+- **UniFi Access**:
+  - Alta automática del miembro con contrato mensual: usuario permanente, horario del contrato, política con las puertas principales y la de su oficina, y PIN de 6 dígitos (cifrado en el Node). Se actualiza o se da de baja al cambiar contratos o miembros.
+  - **QR por reserva**: visitante UniFi válido durante la reserva (con margen configurable) para la entrada y la puerta de la sala. Se anula al cancelar.
+  - **Pase del día**: QR válido hoy en el horario del contrato, desde Mi Espacio.
+  - Comandos Edge `unifi.access.member.sync` y `unifi.access.member.disable`.
+- **Calendario** del Cowork (semana / mes, por espacio) y disponibilidad por día reutilizable (Mi Espacio y, luego, el chatbot).
+- Página **Acceso y Mi Espacio**: puertas usadas, configuración (margen del QR, PIN, alta automática, límites del portal) y estado de cada miembro en UniFi.
+- `tools/cowork-scheduler.php` (cron cada 5 min): revisión diaria de accesos y horas del mes.
+- Migración `0052_cowork_portal_unifi_access.sql`.
+
+Ver `docs/COWORK_PORTAL_UNIFI_0.14.70.md`.
+
+---
+
 # 0.14.69 — Cowork Module
 
 - **Clientes** de tipo empresa o persona (no son residentes), con miembros, roles y permiso para reservar salas.

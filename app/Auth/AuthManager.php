@@ -72,9 +72,9 @@ final class AuthManager
             throw new DomainException('Usuario o contraseña incorrectos.');
         }
         if (($row['status'] ?? '') !== 'active') throw new DomainException('La cuenta local no está activa.');
-        if ((string)$row['user_type']==='resident' && empty($row['email_verified_at'])) throw new DomainException('Debes confirmar tu correo antes de iniciar sesión.');
+        if (in_array((string)$row['user_type'],['resident','cowork_member'],true) && empty($row['email_verified_at'])) throw new DomainException('Debes confirmar tu correo antes de iniciar sesión.');
         $role = match ((string)$row['user_type']) {
-            'superadmin' => 'SUPERADMIN', 'admin' => 'ADMIN', 'security' => 'SECURITY', 'operator' => 'ADMIN', 'resident' => 'RESIDENT', default => 'ADMIN',
+            'superadmin' => 'SUPERADMIN', 'admin' => 'ADMIN', 'security' => 'SECURITY', 'operator' => 'ADMIN', 'resident' => 'RESIDENT', 'cowork_member' => 'MEMBER', default => 'ADMIN',
         };
         session_regenerate_id(true);
         $_SESSION['auth_user'] = [
@@ -83,7 +83,7 @@ final class AuthManager
             'person_id'=>(int)($row['person_id'] ?? 0) ?: null,
             'email'=>(string)($row['email'] ?? ''),
             'role'=>$role,
-            'portal'=>$role === 'RESIDENT' ? 'resident' : 'operations',
+            'portal'=>$role === 'RESIDENT' ? 'resident' : ($role === 'MEMBER' ? 'cowork' : 'operations'),
             'avatar'=>'',
             'membership_status'=>'approved',
             'auth_provider'=>'local',
@@ -141,6 +141,7 @@ final class AuthManager
             return 'membership-pending';
         }
         if (($user['portal'] ?? '') === 'resident') return 'resident-home';
+        if (($user['portal'] ?? '') === 'cowork') return 'mi-espacio';
         if (InstallationMode::isCentral()) return 'repository-dashboard';
         if (InstallationMode::isEdge()) return 'edge-dashboard';
         return NodeEdition::isCowork() ? 'cowork-home' : 'dashboard';

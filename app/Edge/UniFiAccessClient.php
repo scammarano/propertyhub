@@ -89,6 +89,19 @@ final class UniFiAccessClient
     public function deleteVisitor(string $id): array{return $this->request('DELETE','/visitors/'.rawurlencode($id),['is_force'=>'true']);}
 
     /** Asigna un QR al visitante. Requiere UniFi Access 3.3.10 o posterior. */
+    // ---- Usuarios permanentes, horarios y políticas (miembros Cowork) ----
+    public function createUser(array $user): array{return $this->request('POST','/users',[],$user);}
+    public function updateUser(string $id,array $user): array{return $this->request('PUT','/users/'.rawurlencode($id),[],$user);}
+    public function fetchUser(string $id): array{return $this->request('GET','/users/'.rawurlencode($id));}
+    public function assignUserPolicies(string $id,array $policyIds): array{return $this->request('PUT','/users/'.rawurlencode($id).'/access_policies',[],['access_policy_ids'=>array_values($policyIds)]);}
+    public function assignUserPin(string $id,string $pin): array{return $this->request('PUT','/users/'.rawurlencode($id).'/pin_codes',[],['pin_code'=>$pin]);}
+    public function createSchedule(array $schedule): array{return $this->request('POST','/access_policies/schedules',[],$schedule);}
+    public function updateSchedule(string $id,array $schedule): array{return $this->request('PUT','/access_policies/schedules/'.rawurlencode($id),[],$schedule);}
+    public function deleteSchedule(string $id): array{return $this->request('DELETE','/access_policies/schedules/'.rawurlencode($id));}
+    public function createPolicy(array $policy): array{return $this->request('POST','/access_policies',[],$policy);}
+    public function updatePolicy(string $id,array $policy): array{return $this->request('PUT','/access_policies/'.rawurlencode($id),[],$policy);}
+    public function deletePolicy(string $id): array{return $this->request('DELETE','/access_policies/'.rawurlencode($id));}
+
     public function assignVisitorQr(string $visitorId): array{return $this->request('PUT','/visitors/'.rawurlencode($visitorId).'/qr_codes');}
 
     /** @return array{bytes:string,mime:string} Imagen PNG del QR del visitante. */

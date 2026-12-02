@@ -122,6 +122,7 @@ function can(string $permission): bool
     if ($role === 'SUPERADMIN') return true;
     $maps = [
         'ADMIN' => ['cowork.view','cowork.manage','cowork.billing','resident.app','dashboard.view','properties.view','properties.manage','areas.view','areas.manage','people.view','people.manage','visitors.view','visitors.manage','reservations.view','reservations.create','reservations.manage','bulletin.view','bulletin.manage','notifications.view','notifications.manage','emergency.view','emergency.manage','access.view','access.operate','access.manage','cameras.view','intercom.view','internet.view','integrations.view','integrations.manage','system.manage'],
+        'MEMBER' => ['cowork.portal'],
         'SECURITY' => ['cowork.view','dashboard.view','areas.view','people.view','visitors.view','visitors.manage','reservations.view','bulletin.view','notifications.view','emergency.view','emergency.manage','access.view','access.operate','cameras.view','intercom.view'],
         'RESIDENT' => ['resident.app','dashboard.view','properties.view','areas.view','visitors.view','visitors.manage.own','reservations.view','reservations.create','bulletin.view','notifications.view','emergency.view','emergency.manage','access.view','access.operate.allowed','cameras.view','intercom.view','internet.view'],
     ];
@@ -142,6 +143,7 @@ function route_name(): string { return preg_replace('/[^a-z0-9\-]/', '', strtolo
 function portal_layout(): string
 {
     $user = current_user();
+    if (($user['portal'] ?? '') === 'cowork' || str_starts_with(route_name(), 'mi-espacio')) return 'cowork-member';
     return (($user['portal'] ?? '') === 'resident' || str_starts_with(route_name(), 'resident-')) ? 'resident' : 'admin';
 }
 

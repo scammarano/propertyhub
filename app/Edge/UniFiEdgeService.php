@@ -169,6 +169,53 @@ final class UniFiEdgeService
         $this->accessClient()->deleteVisitor($id);return ['ok'=>true,'visitor_id'=>$id,'revoked_at'=>date(DATE_ATOM)];
     }
 
+    /**
+     * Crea o actualiza el usuario UniFi permanente de un miembro Cowork con su horario,
+     * su política (puertas) y, si se envía, su PIN. Idempotente: reutiliza los IDs conocidos.
+     */
+    public function syncMember(array $payload): array
+    {
+        $this->assertEdge();$c=$this->accessClient();$u=(array)($payload['user']??[]);
+        $first=trim((string)($u['first_name']??''));if($first==='')throw new InvalidArgumentException('Miembro UniFi: falta el nombre.');
+        $last=trim((string)($u['last_name']??''))?:'.';
+        $label=mb_substr(trim((string)($payload['label']??'Property Cowork')),0,80);$tag=preg_replace('/[^a-z0-9]/','',strtolower((string)($payload['person_uuid']??'')))?:bin2hex(random_bytes(4));
+        $resources=array_values(array_filter(array_map(static fn($r)=>is_array($r)&&trim((string)($r['id']??''))!==''?['type'=>(string)($r['type']??'door'),'id'=>(string)$r['id']]:null,(array)($payload['resources']??[]))));
+        if($resources===[])throw new InvalidArgumentException('Miembro UniFi: no hay puertas para su contrato.');
+        $days=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];$week=[];
+        foreach($days as $d){$week[$d]=array_values(array_filter(array_map(static fn($r)=>is_array($r)&&preg_match('/^\d{2}:\d{2}:\d{2}$/',(string)($r['start_time']??''))&&preg_match('/^\d{2}:\d{2}:\d{2}$/',(string)($r['end_time']??''))?['start_time'=>(string)$r['start_time'],'end_time'=>(string)$r['end_time']]:null,(array)(($payload['week_schedule']??[])[$d]??[]))));}
+        $warnings=[];$userBody=array_filter(['first_name'=>mb_substr($first,0,60),'last_name'=>mb_substr($last,0,60),'user_email'=>trim((string)($u['email']??'')),'employee_number'=>mb_substr((string)($u['employee_number']??''),0,40)],static fn($v)=>$v!=='');
+        // 1. Usuario
+        $userId=trim((string)($payload['external_user_id']??''));
+        if($userId!==''){try{$c->updateUser($userId,$userBody+['status'=>'ACTIVE']);}catch(Throwable $e){$warnings[]='Usuario '.$userId.' no se pudo actualizar; se crea de nuevo: '.$e->getMessage();$userId='';}}
+        if($userId===''){$r=$c->createUser($userBody+['onboard_time'=>time()]);$userId=is_array($r['data'])?trim((string)($r['data']['id']??'')):'';if($userId==='')throw new RuntimeException('UniFi Access creó el usuario pero no devolvió su ID.');}
+        // 2. Horario
+        $scheduleId=trim((string)($payload['external_schedule_id']??''));$scheduleBody=['name'=>mb_substr($label.' · horario · '.$tag,0,120),'week_schedule'=>$week];
+        if($scheduleId!==''){try{$c->updateSchedule($scheduleId,$scheduleBody);}catch(Throwable $e){$warnings[]='Horario '.$scheduleId.' no se pudo actualizar; se crea uno nuevo.';$scheduleId='';}}
+        if($scheduleId===''){$scheduleBody['name'].=' · '.date('ymdHis');$r=$c->createSchedule($scheduleBody);$scheduleId=is_array($r['data'])?trim((string)($r['data']['id']??'')):'';if($scheduleId==='')throw new RuntimeException('UniFi Access creó el horario pero no devolvió su ID.');}
+        // 3. Política
+        $policyId=trim((string)($payload['external_policy_id']??''));$policyBody=['name'=>mb_substr($label.' · '.$tag,0,120),'resources'=>$resources,'schedule_id'=>$scheduleId];
+        if($policyId!==''){try{$c->updatePolicy($policyId,$policyBody);}catch(Throwable $e){$warnings[]='Política '.$policyId.' no se pudo actualizar; se crea una nueva.';$policyId='';}}
+        if($policyId===''){$policyBody['name'].=' · '.date('ymdHis');$r=$c->createPolicy($policyBody);$policyId=is_array($r['data'])?trim((string)($r['data']['id']??'')):'';if($policyId==='')throw new RuntimeException('UniFi Access creó la política pero no devolvió su ID.');}
+        // 4. Asignación y PIN
+        $c->assignUserPolicies($userId,[$policyId]);
+        $pin=preg_replace('/\D/','',(string)($payload['pin_code']??''));$pinSet=false;
+        if($pin!==''){try{$c->assignUserPin($userId,$pin);$pinSet=true;}catch(Throwable $e){$warnings[]='PIN no asignado: '.$e->getMessage();}}
+        return ['ok'=>true,'user_id'=>$userId,'schedule_id'=>$scheduleId,'policy_id'=>$policyId,'pin_set'=>$pinSet,'doors'=>count($resources),'warnings'=>$warnings,'executed_at'=>date(DATE_ATOM)];
+    }
+
+    /** Quita las puertas al miembro, desactiva su usuario y elimina su política y horario. */
+    public function disableMember(array $payload): array
+    {
+        $this->assertEdge();$c=$this->accessClient();$userId=trim((string)($payload['external_user_id']??''));$warnings=[];
+        if($userId!==''){
+            try{$c->assignUserPolicies($userId,[]);}catch(Throwable $e){$warnings[]='Políticas: '.$e->getMessage();}
+            try{$c->updateUser($userId,['status'=>'DEACTIVATED']);}catch(Throwable $e){$warnings[]='Usuario: '.$e->getMessage();}
+        }
+        foreach(['policy'=>'external_policy_id','schedule'=>'external_schedule_id'] as $kind=>$key){$id=trim((string)($payload[$key]??''));if($id==='')continue;try{$kind==='policy'?$c->deletePolicy($id):$c->deleteSchedule($id);}catch(Throwable $e){$warnings[]=ucfirst($kind).': '.$e->getMessage();}}
+        if($userId!==''&&count($warnings)>=2)throw new RuntimeException('UniFi no pudo desactivar al miembro: '.implode(' · ',$warnings));
+        return ['ok'=>true,'user_id'=>$userId,'disabled'=>true,'warnings'=>$warnings,'executed_at'=>date(DATE_ATOM)];
+    }
+
     public function executeCommand(string $type,array $payload): array
     {
         LocalIntegrationProvisioning::assertEdgeEnabled(self::CODE);
@@ -177,6 +224,8 @@ final class UniFiEdgeService
             'unifi.access.unlock'=>$this->unlock($payload),
             'unifi.access.visitor.provision'=>$this->provisionVisitor($payload),
             'unifi.access.visitor.revoke'=>$this->revokeVisitor($payload),
+            'unifi.access.member.sync'=>$this->syncMember($payload),
+            'unifi.access.member.disable'=>$this->disableMember($payload),
             'unifi.access.events.pull'=>$this->pollAndForwardEvents(true),
             'unifi.protect.import'=>$this->importProtectCameras(true),
             default=>throw new InvalidArgumentException('Comando UniFi desconocido: '.$type),

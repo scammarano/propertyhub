@@ -3,7 +3,7 @@
   "component_type": "core",
   "component_code": "property-hub-core",
   "display_name": "2CAM Property Hub Core",
-  "version": "0.14.69",
+  "version": "0.14.70",
   "min_core_version": "0.14.60",
   "min_updater_version": "1.0.3",
   "target_roles": [
@@ -49,7 +49,8 @@
     "database/migrations/0046_camera_access_contextual_controls.sql",
     "database/migrations/0047_unifi_access_protect_connector.sql",
     "database/migrations/0049_node_editions.sql",
-    "database/migrations/0051_cowork_module.sql"
+    "database/migrations/0051_cowork_module.sql",
+    "database/migrations/0052_cowork_portal_unifi_access.sql"
   ],
   "health_files": [
     "VERSION.json",
@@ -261,7 +262,13 @@
     "app/Cowork/CoworkService.php",
     "app/Cowork/CoworkRoutes.php",
     "app/Views/cowork/bookings.php",
-    "database/migrations/0051_cowork_module.sql"
+    "database/migrations/0051_cowork_module.sql",
+    "app/Cowork/CoworkAccessService.php",
+    "app/Cowork/CoworkPortalService.php",
+    "app/Cowork/CoworkPortalRoutes.php",
+    "app/Views/layouts/cowork-member.php",
+    "tools/cowork-scheduler.php",
+    "database/migrations/0052_cowork_portal_unifi_access.sql"
   ],
   "delete_paths": [],
   "preserve": [
@@ -274,8 +281,8 @@
     "storage/updates/rollback",
     "storage/installed.lock"
   ],
-  "notes": "Módulo Cowork para la edición Cowork del Property Node: clientes (empresa o persona) y sus miembros, tarifas y contratos mensuales, por día o por hora, reservas de oficinas y salas, horas de sala incluidas o ganadas por uso de oficina, y facturación manual con registro de pagos.",
-  "name": "PROPERTY_HUB_V0.14.69_COWORK_MODULE",
+  "notes": "Mi Espacio (portal de miembros Cowork) con reservas propias, QR y PIN; alta automática de miembros en UniFi Access con el horario del contrato; QR por reserva y pase del día; calendario de espacios.",
+  "name": "PROPERTY_HUB_V0.14.70_COWORK_PORTAL_UNIFI",
   "features": [
     "progressive-core-update-path",
     "bundled-core-bridge-publication",
@@ -320,7 +327,12 @@
     "cowork-plans-contracts",
     "cowork-room-hour-credits",
     "cowork-bookings",
-    "cowork-manual-billing"
+    "cowork-manual-billing",
+    "cowork-member-portal",
+    "cowork-unifi-member-access",
+    "cowork-booking-qr",
+    "cowork-day-pass",
+    "cowork-calendar"
   ],
   "role_migrations": {
     "central": [
