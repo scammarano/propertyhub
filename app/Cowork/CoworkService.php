@@ -47,6 +47,16 @@ final class CoworkService
         }
     }
 
+    /** Emite un evento de mensajería sin bloquear la operación. */
+    private function notify(string $event, array $ctx): void
+    {
+        if (!class_exists('CoworkMessagingService')) return;
+        $this->sideEffect('Mensajería', function () use ($event, $ctx) {
+            (new CoworkMessagingService($this->pdo))->emit($event, $ctx);
+            return '';
+        });
+    }
+
     private function access(): CoworkAccessService
     {
         return new CoworkAccessService($this->pdo);
@@ -686,6 +696,12 @@ final class CoworkService
             return $bookingId;
         });
         $this->sideEffect('QR de acceso', fn() => $this->access()->provisionBooking($bookingId, $userId));
+        $this->notify('booking.confirmed', ['booking_id' => $bookingId, 'dedupe' => 'booking.confirmed:'.$bookingId]);
+        $b = $this->one('SELECT client_id,credit_hours,booking_kind FROM bh_cowork_bookings WHERE id=?', [$bookingId]);
+        if ($b && $b['booking_kind'] === 'room' && (float) $b['credit_hours'] > 0) {
+            $balance = $this->roomHoursBalance((int) $b['client_id']);
+            if ($balance <= (float) ($this->settings()['low_hours_threshold'] ?? 2)) $this->notify('room_hours.low', ['client_id' => (int) $b['client_id'], 'dedupe' => 'room_hours.low:'.$b['client_id'].':'.date('Y-m-d')]);
+        }
         return $bookingId;
     }
 
@@ -816,6 +832,7 @@ final class CoworkService
             $this->exec("UPDATE bh_cowork_bookings SET status='cancelled',cancelled_at=NOW(),invoice_id=NULL WHERE id=?", [$id]);
         });
         $this->sideEffect('QR de acceso', fn() => $this->access()->revokeBooking($id, $userId));
+        $this->notify('booking.cancelled', ['booking_id' => $id, 'dedupe' => 'booking.cancelled:'.$id]);
     }
 
     public function setBookingStatus(int $id, string $status): void
@@ -1073,6 +1090,7 @@ final class CoworkService
             $s = $this->settings();
             $this->exec("UPDATE bh_cowork_invoices SET status='issued',issued_at=NOW(),issue_date=CURDATE(),due_date=DATE_ADD(CURDATE(),INTERVAL ? DAY) WHERE id=?", [(int) $s['invoice_due_days'], $invoiceId]);
         });
+        $this->notify('invoice.issued', ['invoice_id' => $invoiceId, 'dedupe' => 'invoice.issued:'.$invoiceId]);
     }
 
     public function voidInvoice(int $invoiceId): void
@@ -1109,7 +1127,9 @@ final class CoworkService
             $this->exec("INSERT INTO bh_cowork_payments (installation_id,invoice_id,client_id,amount,currency,method,reference,paid_at,notes,created_by) VALUES (?,?,?,?,?,?,?,?,?,?)",
                 [$this->installationId(), $invoiceId, (int) $inv['client_id'], $amount, $inv['currency'], $method, ($v = trim((string) ($data['reference'] ?? ''))) !== '' ? mb_substr($v, 0, 120) : null, $paidAt, ($v = trim((string) ($data['notes'] ?? ''))) !== '' ? mb_substr($v, 0, 255) : null, $userId]);
             $this->recalculateInvoice($invoiceId);
+            return (int) $this->pdo->lastInsertId();
         });
+        $this->notify('payment.registered', ['invoice_id' => $invoiceId, 'vars' => ['monto_pago' => self::fmtMoney($amount, (string) ($this->one('SELECT currency FROM bh_cowork_invoices WHERE id=?', [$invoiceId])['currency'] ?? 'USD'))], 'dedupe' => 'payment:'.$invoiceId.':'.microtime(true)]);
     }
 
     public function voidPayment(int $paymentId): int

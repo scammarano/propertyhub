@@ -14,6 +14,8 @@ final class CoworkRoutes
         'cowork-invoice' => ['cowork/invoice', 'cowork.billing', 'Factura'],
         'cowork-access' => ['cowork/access', 'cowork.manage', 'Acceso UniFi y Mi Espacio'],
         'cowork-calendar' => ['cowork/calendar', 'cowork.view', 'Calendario'],
+        'cowork-messages' => ['cowork/messages', 'cowork.manage', 'Mensajería'],
+        'cowork-stats' => ['cowork/stats', 'cowork.view', 'Estadísticas'],
     ];
 
     public static function handles(string $route): bool
@@ -85,6 +87,26 @@ final class CoworkRoutes
                 $payload['doors'] = $access->enabled() ? $access->doors() : [];
                 $payload['spaces'] = $service->spaces();
                 $payload['identities'] = Connection::pdo()->query('SELECT i.*,p.display_name,(SELECT GROUP_CONCAT(DISTINCT c.display_name SEPARATOR \', \') FROM bh_cowork_client_members m JOIN bh_cowork_clients c ON c.id=m.client_id WHERE m.person_id=i.person_id) clients FROM bh_cowork_access_identities i JOIN bh_people p ON p.id=i.person_id WHERE i.installation_id='.(int) $service->installationId().' ORDER BY i.sync_status,p.display_name')->fetchAll(PDO::FETCH_ASSOC);
+                break;
+            case 'cowork-messages':
+                $msg = new CoworkMessagingService(Connection::pdo());
+                $tab = in_array(query_string('tab'), ['inbox', 'outbox', 'templates', 'staff', 'announce', 'inbound', 'settings'], true) ? query_string('tab') : 'inbox';
+                $payload += ['tab' => $tab, 'messaging' => $msg];
+                $uid = is_int(current_user()['id'] ?? null) ? (int) current_user()['id'] : 0;
+                $payload['staffInbox'] = $uid > 0 ? $msg->staffInbox($uid, 50) : [];
+                if ($tab === 'inbox' && $uid > 0) $msg->staffMarkRead($uid);
+                if ($tab === 'outbox') $payload['outbox'] = $msg->outbox(['channel' => query_string('channel'), 'audience' => query_string('audience'), 'status' => query_string('status'), 'event' => query_string('event')]);
+                if ($tab === 'templates') $payload['templates'] = $msg->templates();
+                if ($tab === 'staff') { $payload['staffContacts'] = $msg->staffContacts(); $payload['staffUsers'] = $msg->staffUserOptions(); }
+                if ($tab === 'inbound') $payload['inbound'] = $msg->inbound();
+                if ($tab === 'announce') $payload['announcements'] = Connection::pdo()->query('SELECT * FROM bh_cowork_announcements WHERE installation_id='.(int) $service->installationId().' ORDER BY id DESC LIMIT 30')->fetchAll(PDO::FETCH_ASSOC);
+                break;
+            case 'cowork-stats':
+                $to = preg_match('/^\d{4}-\d{2}-\d{2}$/', query_string('to')) ? query_string('to') : date('Y-m-d');
+                $from = preg_match('/^\d{4}-\d{2}-\d{2}$/', query_string('from')) ? query_string('from') : date('Y-m-d', strtotime($to.' -29 days'));
+                if ($from > $to) [$from, $to] = [$to, $from];
+                if ((strtotime($to) - strtotime($from)) / 86400 > 366) $from = date('Y-m-d', strtotime($to.' -366 days'));
+                $payload['stats'] = (new CoworkStatsService(Connection::pdo(), $service))->report($from, $to);
                 break;
             case 'cowork-calendar':
                 $calView = query_string('view') === 'month' ? 'month' : 'week';
@@ -206,6 +228,39 @@ final class CoworkRoutes
                 $s->saveAccessSettings($_POST);
                 flash('success', 'Configuración de acceso y Mi Espacio guardada.');
                 redirect('cowork-access');
+            case 'cowork-template-save':
+                $manage();
+                (new CoworkMessagingService(Connection::pdo()))->saveTemplate(post_int('template_id'), $_POST);
+                flash('success', 'Plantilla guardada.');
+                redirect('cowork-messages', ['tab' => 'templates']);
+            case 'cowork-staff-save':
+                $manage();
+                $id = post_int('id');
+                (new CoworkMessagingService(Connection::pdo()))->saveStaffContact($_POST, $id > 0 ? $id : null);
+                flash('success', 'Contacto de staff guardado.');
+                redirect('cowork-messages', ['tab' => 'staff']);
+            case 'cowork-announce':
+                $manage();
+                $n = (new CoworkMessagingService(Connection::pdo()))->announce(post_string('title'), post_string('body'), (array) ($_POST['channels'] ?? ['in_app']), $userId);
+                flash('success', 'Anuncio enviado a '.$n.' destinatario(s).');
+                redirect('cowork-messages', ['tab' => 'announce']);
+            case 'cowork-messaging-settings-save':
+                $manage();
+                (new CoworkMessagingService(Connection::pdo()))->saveSettings($_POST);
+                flash('success', 'Configuración de mensajería guardada.');
+                redirect('cowork-messages', ['tab' => 'settings']);
+            case 'cowork-messages-run':
+                $manage();
+                $r = (new CoworkMessagingService(Connection::pdo()))->runScheduler();
+                flash('success', 'Programador ejecutado: '.$r['reminders'].' recordatorios, '.$r['ending'].' avisos de fin, '.$r['ended'].' de reserva terminada, '.$r['dispatch']['sent'].' enviados.');
+                redirect('cowork-messages', ['tab' => 'outbox']);
+            case 'cowork-inbound-test':
+                $manage();
+                $msg = new CoworkMessagingService(Connection::pdo());
+                $id = $msg->receiveInbound('web', post_string('phone'), post_string('name') ?: null, post_string('body'), 'test-'.bin2hex(random_bytes(6)));
+                $who = $msg->identifySender(post_string('phone'));
+                flash('info', 'Mensaje de prueba #'.$id.' registrado. Remitente identificado como: '.['member' => 'miembro', 'staff' => 'staff', 'unknown' => 'desconocido'][$who['kind']].(isset($who['name']) ? ' ('.$who['name'].')' : '').'.');
+                redirect('cowork-messages', ['tab' => 'inbound']);
             case 'cowork-booking-qr-retry':
                 $manage();
                 flash('info', (new CoworkAccessService(Connection::pdo()))->provisionBooking(post_int('booking_id'), $userId));

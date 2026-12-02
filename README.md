@@ -1,3 +1,9 @@
+# Property Hub 0.14.71
+
+Mensajería del Cowork (eventos, plantillas, bandejas, recordatorios, staff, comunidad, entrantes para el chatbot) y estadísticas. Ver `docs/COWORK_MESSAGING_STATS_0.14.71.md`.
+
+---
+
 # Property Hub 0.14.70
 
 Mi Espacio (portal de miembros Cowork) y acceso UniFi automático: alta de miembros con horario y PIN, QR por reserva y pase del día. Ver `docs/COWORK_PORTAL_UNIFI_0.14.70.md`.
