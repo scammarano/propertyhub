@@ -12,7 +12,7 @@ final class CoworkRoutes
         'cowork-bookings' => ['cowork/bookings', 'cowork.view', 'Reservas de oficinas y salas'],
         'cowork-billing' => ['cowork/billing', 'cowork.billing', 'Facturación'],
         'cowork-invoice' => ['cowork/invoice', 'cowork.billing', 'Factura'],
-        'cowork-access' => ['cowork/access', 'cowork.manage', 'Acceso UniFi y Mi Espacio'],
+        'cowork-access' => ['cowork/access', 'cowork.manage', 'Acceso y Mi Espacio'],
         'cowork-calendar' => ['cowork/calendar', 'cowork.view', 'Calendario'],
         'cowork-messages' => ['cowork/messages', 'cowork.manage', 'Mensajería'],
         'cowork-stats' => ['cowork/stats', 'cowork.view', 'Estadísticas'],
@@ -47,7 +47,8 @@ final class CoworkRoutes
         }
         if ($route === 'cowork-booking-qr') {
             require_permission('cowork.view');
-            $file = (new CoworkAccessService(Connection::pdo()))->qrFile(query_string('kind') === 'pass' ? 'pass' : 'booking', query_int('id'));
+            $access = new CoworkAccessService(Connection::pdo());
+            $file = query_int('cred') > 0 ? $access->credentialFile(query_int('cred')) : $access->qrFile(query_string('kind') === 'pass' ? 'pass' : 'booking', query_int('id'));
             if (!$file) { http_response_code(404); exit; }
             header('Content-Type: '.$file['mime']);
             header('Cache-Control: private, no-store');
@@ -84,7 +85,10 @@ final class CoworkRoutes
             case 'cowork-access':
                 $access = new CoworkAccessService(Connection::pdo());
                 $payload['accessEnabled'] = $access->enabled();
-                $payload['doors'] = $access->enabled() ? $access->doors() : [];
+                $payload['doors'] = $access->doors();
+                $payload['areas'] = $access->areas();
+                $payload['warnings'] = $access->designWarnings();
+                $payload['vendorsEnabled'] = ['unifi' => $access->vendorEnabled('unifi'), 'zkteco' => $access->vendorEnabled('zkteco')];
                 $payload['spaces'] = $service->spaces();
                 $payload['identities'] = Connection::pdo()->query('SELECT i.*,p.display_name,(SELECT GROUP_CONCAT(DISTINCT c.display_name SEPARATOR \', \') FROM bh_cowork_client_members m JOIN bh_cowork_clients c ON c.id=m.client_id WHERE m.person_id=i.person_id) clients FROM bh_cowork_access_identities i JOIN bh_people p ON p.id=i.person_id WHERE i.installation_id='.(int) $service->installationId().' ORDER BY i.sync_status,p.display_name')->fetchAll(PDO::FETCH_ASSOC);
                 break;
@@ -222,6 +226,16 @@ final class CoworkRoutes
                 $manage();
                 $sum = (new CoworkAccessService(Connection::pdo()))->syncAll($userId);
                 flash('success', 'Revisión de accesos: '.$sum['pending'].' en cola, '.$sum['none'].' sin contrato con acceso, '.$sum['error'].' con error.');
+                redirect('cowork-access');
+            case 'cowork-door-save':
+                $manage();
+                (new CoworkAccessService(Connection::pdo()))->saveDoorRoles(post_int('access_point_id'), $_POST);
+                flash('success', 'Puerta actualizada.');
+                redirect('cowork-access');
+            case 'cowork-area-access-save':
+                $manage();
+                (new CoworkAccessService(Connection::pdo()))->saveAreaAccess(post_int('area_id'), post_string('access_control'));
+                flash('success', 'Control de acceso del área actualizado.');
                 redirect('cowork-access');
             case 'cowork-access-settings-save':
                 $manage();

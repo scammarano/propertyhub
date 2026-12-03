@@ -131,6 +131,9 @@ final class CoworkPortalService
             'identity' => $identity,
             'today_window' => $window ? ['start' => $window['start']->format('H:i'), 'end' => $window['end']->format('H:i'), 'contract' => $window['contract']['contract_number']] : null,
             'day_pass' => $pass,
+            'day_pass_credentials' => $pass ? $access->credentials('day_pass', (int) $pass['id']) : [],
+            'member_qr' => $access->enabled() ? $access->memberQr($personId) : null,
+            'openable' => $access->openableDoors($personId),
             'access_enabled' => $access->enabled(),
         ];
     }
@@ -203,6 +206,16 @@ final class CoworkPortalService
     {
         $this->ownBooking($personId, $bookingId);
         return (new CoworkAccessService($this->pdo))->qrFile('booking', $bookingId);
+    }
+
+    /** Credenciales por sistema de las reservas del miembro: [booking_id] => list. */
+    public function bookingCredentials(array $bookingIds): array
+    {
+        $ids = array_values(array_filter(array_map('intval', $bookingIds)));
+        if (!$ids) return [];
+        $out = [];
+        foreach ($this->all("SELECT * FROM bh_cowork_credentials WHERE installation_id=? AND owner_type='booking' AND owner_id IN (".implode(',', $ids).") AND status<>'revoked' ORDER BY FIELD(vendor,'unifi','zkteco')", [$this->iid()]) as $c) $out[(int) $c['owner_id']][] = $c;
+        return $out;
     }
 
     public function invoices(int $personId): array

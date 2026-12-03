@@ -3,7 +3,7 @@
   "component_type": "core",
   "component_code": "property-hub-core",
   "display_name": "2CAM Property Hub Core",
-  "version": "0.14.71",
+  "version": "0.14.72",
   "min_core_version": "0.14.60",
   "min_updater_version": "1.0.3",
   "target_roles": [
@@ -51,7 +51,8 @@
     "database/migrations/0049_node_editions.sql",
     "database/migrations/0051_cowork_module.sql",
     "database/migrations/0052_cowork_portal_unifi_access.sql",
-    "database/migrations/0053_cowork_messaging.sql"
+    "database/migrations/0053_cowork_messaging.sql",
+    "database/migrations/0054_multivendor_door_roles.sql"
   ],
   "health_files": [
     "VERSION.json",
@@ -274,7 +275,9 @@
     "app/Cowork/CoworkStatsService.php",
     "app/Views/cowork/messages.php",
     "app/Views/cowork/stats.php",
-    "database/migrations/0053_cowork_messaging.sql"
+    "database/migrations/0053_cowork_messaging.sql",
+    "app/Support/QrCode.php",
+    "database/migrations/0054_multivendor_door_roles.sql"
   ],
   "delete_paths": [],
   "preserve": [
@@ -287,8 +290,8 @@
     "storage/updates/rollback",
     "storage/installed.lock"
   ],
-  "notes": "Mensajería del Cowork (eventos, plantillas por audiencia y canal, bandejas in-app, recordatorios de reserva, fin de tiempo, facturas, anuncios a la comunidad, staff y mensajes entrantes listos para el chatbot) y estadísticas de ocupación, horas pico e ingresos.",
-  "name": "PROPERTY_HUB_V0.14.71_COWORK_MESSAGING_STATS",
+  "notes": "Diseño primero, conexión después: control de acceso por área y roles de puerta independientes de la marca. El Cowork entrega a cada sistema su credencial (UniFi: usuario/visitante; ZKTeco: número de credencial en QR generado por Property; relé: apertura desde Mi Espacio).",
+  "name": "PROPERTY_HUB_V0.14.72_MULTIVENDOR_ACCESS",
   "features": [
     "progressive-core-update-path",
     "bundled-core-bridge-publication",
@@ -344,7 +347,12 @@
     "cowork-staff-contacts",
     "cowork-community-announcements",
     "cowork-inbound-identification",
-    "cowork-statistics"
+    "cowork-statistics",
+    "area-access-control",
+    "vendor-neutral-door-roles",
+    "cowork-multivendor-credentials",
+    "property-qr-generator",
+    "mi-espacio-door-open"
   ],
   "role_migrations": {
     "central": [

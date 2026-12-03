@@ -1,7 +1,7 @@
 {
   "product": "2CAM Property Hub",
-  "version": "0.14.71",
-  "stage": "Cowork Messaging & Stats",
+  "version": "0.14.72",
+  "stage": "Multivendor Access",
   "ui_standard": "1.2.0",
   "api_version": "v1",
   "php_min": "8.1",
@@ -668,7 +668,12 @@
     "cowork-staff-contacts",
     "cowork-community-announcements",
     "cowork-inbound-identification",
-    "cowork-statistics"
+    "cowork-statistics",
+    "area-access-control",
+    "vendor-neutral-door-roles",
+    "cowork-multivendor-credentials",
+    "property-qr-generator",
+    "mi-espacio-door-open"
   ],
   "notes": "0.14.65 relaciona cámaras y accesos de forma many-to-many y permite abrir puertas asociadas directamente desde el visor en vivo, sin cerrar el video, respetando permisos, políticas, rutas de ejecución y auditoría.",
   "name": "PROPERTY_HUB_V0.14.65_CAMERA_ACCESS_CONTEXTUAL_CONTROLS"

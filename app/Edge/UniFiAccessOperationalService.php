@@ -149,6 +149,8 @@ final class UniFiAccessOperationalService
         $iid=$this->installationId();$q=$this->pdo->prepare('SELECT capabilities_json FROM bh_access_points WHERE id=? AND installation_id=? LIMIT 1');$q->execute([$accessPointId,$iid]);$raw=$q->fetchColumn();
         if($raw===false)throw new InvalidArgumentException('Acceso Property no encontrado.');$caps=json_decode((string)$raw,true);if(!is_array($caps))$caps=[];$caps['unifi_visitor_default']=$enabled;
         $this->pdo->prepare('UPDATE bh_access_points SET capabilities_json=? WHERE id=? AND installation_id=?')->execute([self::json($caps),$accessPointId,$iid]);
+        // Rol de puerta independiente de la marca (0.14.72).
+        try{$this->pdo->prepare('UPDATE bh_access_points SET visitor_access=?,is_main_entrance=IF(?,1,is_main_entrance) WHERE id=? AND installation_id=?')->execute([$enabled?1:0,$enabled?1:0,$accessPointId,$iid]);}catch(Throwable $e){}
     }
 
     public function accessExecutionPath(int $accessPointId): array
@@ -188,9 +190,9 @@ final class UniFiAccessOperationalService
      */
     public function visitorDoors(int $propertyId): array
     {
-        $q=$this->pdo->prepare("SELECT ap.id,ap.name,ap.capabilities_json,ap.access_scope_property_id,m.external_id FROM bh_access_points ap JOIN bh_external_mappings m ON m.local_entity_type='access_point' AND m.local_entity_id=ap.id AND m.connector_instance_id=? AND m.external_object_type='door' WHERE ap.installation_id=? AND ap.status<>'disabled' ORDER BY ap.name");
+        $q=$this->pdo->prepare("SELECT ap.*,m.external_id FROM bh_access_points ap JOIN bh_external_mappings m ON m.local_entity_type='access_point' AND m.local_entity_id=ap.id AND m.connector_instance_id=? AND m.external_object_type='door' WHERE ap.installation_id=? AND ap.status<>'disabled' ORDER BY ap.name");
         $q->execute([$this->connectorId(),$this->installationId()]);$out=[];
-        foreach($q->fetchAll()?:[] as $r){$caps=json_decode((string)($r['capabilities_json']??''),true);$default=is_array($caps)&&!empty($caps['unifi_visitor_default']);$own=$propertyId>0&&(int)($r['access_scope_property_id']??0)===$propertyId;if($default||$own)$out[]=['access_point_id'=>(int)$r['id'],'name'=>(string)$r['name'],'external_id'=>(string)$r['external_id'],'reason'=>$own?'unit':'default'];}
+        foreach($q->fetchAll()?:[] as $r){$caps=json_decode((string)($r['capabilities_json']??''),true);$default=(is_array($caps)&&!empty($caps['unifi_visitor_default']))||!empty($r['visitor_access']);$own=$propertyId>0&&(int)($r['access_scope_property_id']??0)===$propertyId;if($default||$own)$out[]=['access_point_id'=>(int)$r['id'],'name'=>(string)$r['name'],'external_id'=>(string)$r['external_id'],'reason'=>$own?'unit':'default'];}
         return $out;
     }
 
@@ -272,7 +274,7 @@ final class UniFiAccessOperationalService
             $id=(int)($ctx['invitation_id']??0);
             if($id>0)$this->pdo->prepare("UPDATE bh_invitations SET external_sync_status=?,external_error=?,external_revoked_at=? WHERE id=? AND installation_id=?")->execute([$ok?'synced':'error',$ok?null:($error?:'Error UniFi'),$ok?date('Y-m-d H:i:s'):null,$id,$iid]);
         }
-        if(!empty($ctx['cowork_booking_id'])||!empty($ctx['cowork_day_pass_id'])||!empty($ctx['cowork_identity_id'])){
+        if(!empty($ctx['cowork_credential_id'])||!empty($ctx['cowork_booking_id'])||!empty($ctx['cowork_day_pass_id'])||!empty($ctx['cowork_identity_id'])){
             try{$extra['cowork']=(new CoworkAccessService($this->pdo))->handleCommandCompletion($type,$ctx,$ok,$res,$error,(string)($command['command_uuid']??''));}catch(Throwable $e){ErrorReporter::report($e,['operation'=>'cowork_unifi_completion']);$extra['cowork_error']=$e->getMessage();}
         }
         return $extra;
