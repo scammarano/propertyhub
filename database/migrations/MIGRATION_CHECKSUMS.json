@@ -1,6 +1,6 @@
 {
   "schema": "2cam-property-migration-checksums-v1",
-  "version": "0.14.71",
+  "version": "0.14.72",
   "migrations": {
     "0001_functional_foundation.sql": "a68ab2c716668690fb3809f1d1aec8e3b63f7200c1cbadf65ed1ea0147de3aee",
     "0002_deployment_foundation.sql": "e18b4fb94c485e1a973d874155205372da1c4287844707e5b6ba049de7c156e1",
@@ -54,6 +54,7 @@
     "0050_central_node_editions.sql": "236fd29b42368e43a3de6b1ad90529a348c075e6de2f4b7ec4b769ff57528b88",
     "0051_cowork_module.sql": "2e2f6c2c64e5970e58b33ecebbfbe85cf8c645ec3101f8f9962b0a22e2f3d68a",
     "0052_cowork_portal_unifi_access.sql": "9df3f1102d63a34bfdfdf2e41b2aaff927771142bb3e07ccbefa0ef380cb58a7",
-    "0053_cowork_messaging.sql": "4755eb074c8e65374cbe68fc516d0bbbd83d7e98ee563afe5385151607f7377d"
+    "0053_cowork_messaging.sql": "4755eb074c8e65374cbe68fc516d0bbbd83d7e98ee563afe5385151607f7377d",
+    "0054_multivendor_door_roles.sql": "2fe5f931b6c69675d957f13f94e61c98b80fa2f6540ec42254e590a0f16d03e0"
   }
 }

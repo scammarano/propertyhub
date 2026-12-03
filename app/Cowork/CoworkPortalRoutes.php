@@ -57,7 +57,8 @@ final class CoworkPortalRoutes
                 ], 'cowork-member');
                 exit;
             case 'mi-espacio-reservas':
-                render('cowork-portal/bookings', $base + ['title' => 'Mis reservas', 'bookings' => $portal->bookings($personId, false, 100), 'personId' => $personId], 'cowork-member');
+                $list = $portal->bookings($personId, false, 100);
+                render('cowork-portal/bookings', $base + ['title' => 'Mis reservas', 'bookings' => $list, 'credentials' => $portal->bookingCredentials(array_column($list, 'id')), 'personId' => $personId], 'cowork-member');
                 exit;
             case 'mi-espacio-calendario':
                 $start = preg_match('/^\d{4}-\d{2}-\d{2}$/', query_string('date')) ? query_string('date') : date('Y-m-d');
@@ -87,9 +88,21 @@ final class CoworkPortalRoutes
                 render('cowork-portal/invoice', $base + ['title' => 'Factura '.$invoice['invoice_number'], 'invoice' => $invoice], 'cowork-member');
                 exit;
             case 'mi-espacio-qr':
-                $file = query_string('kind') === 'pass'
-                    ? (new CoworkAccessService($pdo))->qrFile('pass', query_int('id'), $personId)
-                    : (function () use ($portal, $personId) { try { return $portal->bookingQr($personId, query_int('id')); } catch (RuntimeException) { return null; } })();
+                $access = new CoworkAccessService($pdo);
+                if (query_string('kind') === 'member') {
+                    // QR permanente del miembro (número de credencial ZKTeco), generado por Property.
+                    $mq = $access->memberQr($personId);
+                    if (!$mq) { http_response_code(404); exit; }
+                    header('Content-Type: image/png');
+                    header('Cache-Control: private, no-store');
+                    echo QrCode::png($mq['card_number'], 10);
+                    exit;
+                }
+                $file = query_int('cred') > 0
+                    ? $access->credentialFile(query_int('cred'), $personId)
+                    : (query_string('kind') === 'pass'
+                        ? $access->qrFile('pass', query_int('id'), $personId)
+                        : (function () use ($portal, $personId) { try { return $portal->bookingQr($personId, query_int('id')); } catch (RuntimeException) { return null; } })());
                 if (!$file) { http_response_code(404); exit; }
                 header('Content-Type: '.$file['mime']);
                 header('Cache-Control: private, no-store');
@@ -123,6 +136,10 @@ final class CoworkPortalRoutes
                 $portal->cancel($personId, post_int('booking_id'), $localUserId);
                 flash('success', 'Reserva cancelada. Las horas de sala usadas se devolvieron.');
                 redirect('mi-espacio-reservas');
+            case 'mi-espacio-abrir':
+                $r = (new CoworkAccessService(Connection::pdo()))->openDoor($personId, post_int('access_point_id'), $localUserId);
+                flash('success', 'Abriendo la puerta…');
+                redirect('mi-espacio', ['open' => (string) ($r['correlation_uuid'] ?? '')]);
             case 'mi-espacio-pase':
                 $pass = (new CoworkAccessService(Connection::pdo()))->dayPass($personId, $localUserId);
                 flash('success', $pass['access_status'] === 'synced' ? 'Tu QR de hoy está listo.' : 'Estamos preparando tu QR de hoy; aparecerá en unos segundos.');

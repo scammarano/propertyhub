@@ -1,3 +1,9 @@
+# Property Hub 0.14.72
+
+Diseño primero, conexión después: áreas con o sin control de acceso, puertas con roles independientes de la marca y credenciales del Cowork entregadas a UniFi, ZKTeco o relé según corresponda. Ver `docs/MULTIVENDOR_ACCESS_0.14.72.md`.
+
+---
+
 # Property Hub 0.14.71
 
 Mensajería del Cowork (eventos, plantillas, bandejas, recordatorios, staff, comunidad, entrantes para el chatbot) y estadísticas. Ver `docs/COWORK_MESSAGING_STATS_0.14.71.md`.

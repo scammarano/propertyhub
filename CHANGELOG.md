@@ -1,3 +1,20 @@
+# 0.14.72 — Diseño primero, conexión después (acceso multimarca)
+
+- **Áreas**: nuevo *control de acceso* (sin control / con puerta controlada). Reservar un área sin control no genera credenciales.
+- **Puertas** con roles independientes de la marca: *entrada principal* (miembros), *acceso de visitantes* (invitaciones y reservas), *emite credencial* y *abrir desde la app*. Se detecta el sistema de cada puerta (UniFi, ZKTeco, relé) por su ruta de ejecución.
+- **Motor de credenciales del Cowork**: agrupa las puertas de una persona o reserva por sistema y entrega a cada uno lo suyo:
+  - UniFi: usuario con horario y PIN, o visitante con QR.
+  - ZKTeco: persona o visitante ZKBio con un **número de credencial generado por Property**, entregado como QR que los lectores ZKTeco leen como tarjeta.
+  - Relé: sin credencial; apertura desde Mi Espacio.
+- **Mi Espacio**: botón *Abrir puerta* para las puertas que le tocan en ese momento; QR permanente ZKTeco; un pase con un QR por sistema cuando se combinan marcas.
+- **Generador de QR propio** (`QrCode`, sin dependencias), verificado contra otra librería y decodificado con ZXing.
+- La marca UniFi *puerta de visitantes* se migra al rol de la puerta y se mantiene sincronizada.
+- Migración `0054_multivendor_door_roles.sql`.
+
+Ver `docs/MULTIVENDOR_ACCESS_0.14.72.md`.
+
+---
+
 # 0.14.71 — Mensajería y estadísticas del Cowork
 
 - **Estructura de mensajería**:

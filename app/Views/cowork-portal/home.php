@@ -23,18 +23,38 @@ $totalHours = array_sum(array_map(static fn($c) => (float) $c['room_hours'], $h[
   <div class="cw-card text-center"><i class="bi bi-hourglass fs-1 text-secondary"></i><p class="mb-0">Tu membresía no está activa. Contacta a la administración.</p></div>
 <?php endif;?>
 
-<?php if ($h['access_enabled'] && $h['today_window']):?>
+<?php $vendorLabels = CoworkAccessService::VENDOR_LABELS; $passCreds = array_values(array_filter($h['day_pass_credentials'], static fn($c) => $c['status'] !== 'revoked'));
+$doorNames = static fn(array $c) => implode(', ', array_column(json_decode((string) $c['doors_json'], true) ?: [], 'name'));?>
+<?php if ($h['openable']):?>
+<div class="cw-card">
+  <h2><i class="bi bi-door-open me-1"></i>Abrir puerta</h2>
+  <?php foreach ($h['openable'] as $d):?>
+    <form method="post" action="<?=url('mi-espacio-abrir')?>" class="cw-slot"><?=csrf_field()?><input type="hidden" name="access_point_id" value="<?=e($d['access_point_id'])?>">
+      <div><strong><?=e($d['name'])?></strong><div class="small text-secondary"><?=e($d['reason'])?></div></div>
+      <?php if ($d['can_remote_open']):?><button class="btn cw-btn"><i class="bi bi-unlock"></i> Abrir</button><?php else:?><span class="small text-secondary">No disponible</span><?php endif;?>
+    </form>
+  <?php endforeach;?>
+</div>
+<?php endif;?>
+
+<?php if ($h['access_enabled'] && ($h['today_window'] || $h['member_qr'])):?>
 <div class="cw-card text-center">
-  <h2><i class="bi bi-qr-code me-1"></i>Tu acceso de hoy</h2>
-  <?php if ($pass && $pass['access_status'] === 'synced' && $pass['access_qr_path']):?>
-    <img class="cw-qr" src="<?=url('mi-espacio-qr', ['kind' => 'pass', 'id' => $pass['id']])?>" alt="QR de acceso de hoy">
-    <p class="small text-secondary mt-2 mb-0">Válido hoy de <?=e(date('H:i', strtotime((string) $pass['starts_at'])))?> a <?=e(date('H:i', strtotime((string) $pass['ends_at'])))?>. Muéstralo en el lector de la entrada.</p>
-  <?php elseif ($pass && $pass['access_status'] === 'pending'):?>
-    <div class="spinner-border text-success my-3"></div><p class="small text-secondary mb-0">Preparando tu QR…</p>
-  <?php else:?>
-    <?php if ($pass && $pass['access_status'] === 'error'):?><div class="alert alert-warning small">No se pudo generar el QR. Inténtalo de nuevo o avisa a la administración.</div><?php endif;?>
-    <p class="text-secondary small">Genera un QR válido solo por hoy, dentro del horario de tu contrato.</p>
-    <form method="post" action="<?=url('mi-espacio-pase')?>"><?=csrf_field()?><button class="btn cw-btn btn-lg w-100"><i class="bi bi-qr-code me-1"></i>Obtener QR de hoy</button></form>
+  <h2><i class="bi bi-qr-code me-1"></i>Tu acceso</h2>
+  <?php if ($h['member_qr']):?>
+    <img class="cw-qr" src="<?=url('mi-espacio-qr', ['kind' => 'member'])?>" alt="QR permanente">
+    <p class="small text-secondary mt-2">QR permanente · <?=e(implode(', ', array_column($h['member_qr']['doors'], 'name')))?></p>
+  <?php endif;?>
+  <?php if ($h['today_window']):?>
+    <?php foreach ($passCreds as $c): if (!$c['qr_path'] || $c['status'] === 'error') continue;?>
+      <div class="mt-2"><img class="cw-qr" src="<?=url('mi-espacio-qr', ['cred' => $c['id']])?>" alt="QR de hoy"><p class="small text-secondary mt-1 mb-0">Hoy · <?=e($doorNames($c))?><?= count($passCreds) > 1 ? ' · '.e($vendorLabels[$c['vendor']] ?? $c['vendor']) : '' ?></p></div>
+    <?php endforeach;?>
+    <?php if ($pass && $pass['access_status'] === 'pending'):?>
+      <div class="spinner-border text-success my-3"></div><p class="small text-secondary mb-0">Preparando tu QR…</p>
+    <?php elseif (!$passCreds || in_array($pass['access_status'] ?? '', ['error', 'revoked'], true)):?>
+      <?php if ($pass && $pass['access_status'] === 'error'):?><div class="alert alert-warning small">No se pudo generar el QR. Inténtalo de nuevo o avisa a la administración.</div><?php endif;?>
+      <?php if (!$h['member_qr']):?><p class="text-secondary small">Genera un QR válido solo por hoy, dentro del horario de tu contrato (<?=e($h['today_window']['start'].'–'.$h['today_window']['end'])?>).</p><?php endif;?>
+      <form method="post" action="<?=url('mi-espacio-pase')?>"><?=csrf_field()?><button class="btn <?=$h['member_qr'] ? 'btn-outline-secondary' : 'cw-btn btn-lg'?> w-100"><i class="bi bi-qr-code me-1"></i>Obtener QR de hoy</button></form>
+    <?php endif;?>
   <?php endif;?>
   <?php if ($id && $id['pin'] !== '' && $id['sync_status'] === 'synced'):?>
     <hr><div class="small text-secondary">También puedes entrar con tu PIN en el teclado del lector</div>

@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__.'/Support/helpers.php';
 date_default_timezone_set((string) config('app.timezone', 'America/Caracas'));
 require_once __DIR__.'/Support/ErrorReporter.php';
+require_once __DIR__.'/Support/QrCode.php';
 require_once __DIR__.'/Support/SupportLogBundleService.php';
 ErrorReporter::bootstrap();
 require_once __DIR__.'/Auth/JwtVerifier.php';

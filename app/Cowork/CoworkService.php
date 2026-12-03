@@ -200,12 +200,16 @@ final class CoworkService
     {
         $row = $this->one('SELECT * FROM bh_cowork_settings WHERE installation_id=?', [$this->installationId()]);
         return ($row ?? ['installation_id' => $this->installationId(), 'currency' => 'USD', 'tax_label' => 'IVA', 'tax_rate' => '0.000', 'invoice_prefix' => 'CW', 'invoice_due_days' => 5, 'room_hourly_rate' => '0.00'])
-            + ['access_margin_minutes' => 15, 'booking_qr_enabled' => 1, 'member_sync_enabled' => 1, 'member_pin_enabled' => 1, 'portal_cancel_minutes' => 60, 'portal_max_booking_hours' => '4.00', 'portal_booking_days_ahead' => 30];
+            + ['access_margin_minutes' => 15, 'booking_qr_enabled' => 1, 'member_sync_enabled' => 1, 'member_pin_enabled' => 1, 'portal_cancel_minutes' => 60, 'portal_max_booking_hours' => '4.00', 'portal_booking_days_ahead' => 30, 'zk_host_pin' => null, 'zk_dept_code' => null, 'card_number_digits' => 8];
     }
 
     public function saveAccessSettings(array $data): array
     {
         $this->exec('INSERT IGNORE INTO bh_cowork_settings (installation_id) VALUES (?)', [$this->installationId()]);
+        $zkHost = trim((string) ($data['zk_host_pin'] ?? ''));
+        $zkDept = trim((string) ($data['zk_dept_code'] ?? ''));
+        foreach ([$zkHost, $zkDept] as $v) if ($v !== '' && !preg_match('/^[A-Za-z0-9_-]{1,30}$/', $v)) throw new InvalidArgumentException('Código ZKBio no válido: '.$v);
+        $this->exec('UPDATE bh_cowork_settings SET zk_host_pin=?,zk_dept_code=?,card_number_digits=? WHERE installation_id=?', [$zkHost !== '' ? $zkHost : null, $zkDept !== '' ? $zkDept : null, max(6, min(10, (int) ($data['card_number_digits'] ?? 8))), $this->installationId()]);
         $this->exec('UPDATE bh_cowork_settings SET access_margin_minutes=?,booking_qr_enabled=?,member_sync_enabled=?,member_pin_enabled=?,portal_cancel_minutes=?,portal_max_booking_hours=?,portal_booking_days_ahead=? WHERE installation_id=?', [
             max(0, min(120, (int) ($data['access_margin_minutes'] ?? 15))),
             !empty($data['booking_qr_enabled']) ? 1 : 0,
